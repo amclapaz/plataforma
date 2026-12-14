@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Partituras de la banda</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0 auto;max-width:520px;padding:20px;background:#faf8f5;color:#222}
+h1{font-size:1.4rem}
+button.item,a.item{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:16px;font-size:1.05rem;text-align:left;border:1px solid #ddd;border-radius:10px;background:#fff;color:#222;text-decoration:none;cursor:pointer}
+#volver{background:none;border:0;color:#8a1c2b;font-size:1rem;padding:8px 0;cursor:pointer}
+input{width:100%;box-sizing:border-box;padding:12px;font-size:1rem;border:1px solid #ddd;border-radius:10px}
+</style>
+</head>
+<body>
+<h1>Partituras de la banda</h1>
+<div id="login"></div>
+<p id="estado">Entra con tu cuenta de Gmail.</p>
+<main id="contenido"></main>
+
+<script>
+// ===== RELLENAR =====
+const CLIENT_ID = "PEGA_AQUI_TU_CLIENT_ID.apps.googleusercontent.com";
+const API_URL   = "PEGA_AQUI_LA_URL_DE_APPS_SCRIPT"; // termina en /exec
+
+const $ = id => document.getElementById(id);
+let datos = [];
+
+function crear(tag, texto, clase) {
+  const e = document.createElement(tag);
+  e.textContent = texto;
+  if (clase) e.className = clase;
+  return e;
+}
+
+async function entrar(respuesta) {
+  $("estado").textContent = "Cargando tus partituras…";
+  try {
+    // Sin cabeceras: así el navegador no hace preflight CORS, que Apps Script no admite
+    const r = await fetch(API_URL, { method: "POST", body: respuesta.credential });
+    const json = await r.json();
+    if (json.error) { $("estado").textContent = json.error; return; }
+    datos = json.instrumentos;
+    $("login").hidden = true;
+    verSecciones();
+  } catch (e) {
+    $("estado").textContent = "No se ha podido conectar. Vuelve a intentarlo.";
+  }
+}
+
+function verSecciones() {
+  const c = $("contenido");
+  c.replaceChildren();
+  $("estado").textContent = "Elige una sección";
+  datos.forEach(ins => ins.secciones.forEach(sec => {
+    const nombre = datos.length > 1 ? sec.nombre + " · " + ins.instrumento : sec.nombre;
+    const b = crear("button", nombre, "item");
+    b.onclick = () => verMarchas(sec, ins.instrumento);
+    c.append(b);
+  }));
+}
+
+function verMarchas(sec, instrumento) {
+  const c = $("contenido");
+  $("estado").textContent = sec.nombre + " · " + instrumento;
+  const volver = crear("button", "← Volver");
+  volver.id = "volver";
+  volver.onclick = verSecciones;
+  const buscar = document.createElement("input");
+  buscar.placeholder = "Buscar marcha";
+  const lista = document.createElement("div");
+  const pintar = () => {
+    const q = normalizar(buscar.value);
+    lista.replaceChildren(...sec.marchas
+      .filter(m => normalizar(m.nombre).includes(q))
+      .map(m => {
+        const a = crear("a", m.nombre, "item");
+        a.href = m.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        return a;
+      }));
+  };
+  buscar.oninput = pintar;
+  c.replaceChildren(volver, buscar, lista);
+  pintar();
+}
+
+const normalizar = t => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+function iniciar() {
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: entrar });
+  google.accounts.id.renderButton($("login"), { size: "large", text: "signin_with" });
+}
+</script>
+<script src="https://accounts.google.com/gsi/client" async onload="iniciar()"></script>
+</body>
+</html>
