@@ -11,6 +11,7 @@ header{display:flex;gap:12px;align-items:center;padding:14px 16px;background:lin
 header img{width:60px;height:60px;object-fit:contain}
 .caja{max-width:900px;margin:0 auto;padding:16px}
 h1{font-size:1.6rem;margin:14px 0}
+h2{font-size:1.25rem;margin:14px 0 8px}
 .volver{background:#132857;color:#fff;border:0;border-radius:6px;padding:11px 16px;font-size:1rem;cursor:pointer}
 .rejilla{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .tarjeta{border:1px solid #ddd;border-radius:6px;overflow:hidden;background:#fff;padding:0;text-align:left;cursor:pointer}
@@ -22,6 +23,17 @@ h1{font-size:1.6rem;margin:14px 0}
 .fila a{color:#244a9e;overflow-wrap:anywhere}
 .fila a.descarga{background:#478144;color:#fff;text-decoration:none;border-radius:6px;padding:11px 16px}
 input{width:100%;padding:12px;font-size:1rem;border:1px solid #ccc;border-radius:6px;margin-bottom:8px}
+input[type=checkbox]{width:auto;padding:0;margin:0 8px 0 0}
+.accion{background:#478144;color:#fff;border:0;border-radius:6px;padding:11px 16px;font-size:1rem;cursor:pointer;margin:8px 8px 8px 0}
+.accion.gris{background:#777}
+.usuario{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #ddd;padding:12px 0}
+.usuario .botones{display:flex;gap:6px;flex-shrink:0}
+.nota{color:#666;font-size:.9rem;overflow-wrap:anywhere}
+.insignia{background:#403e73;color:#fff;border-radius:10px;padding:2px 8px;font-size:.75rem;margin-left:8px}
+.peque{background:#244a9e;color:#fff;border:0;border-radius:6px;padding:8px 12px;cursor:pointer}
+.peque.rojo{background:#a33}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}
+.check{display:flex;align-items:center}
 </style>
 </head>
 <body>
@@ -38,7 +50,7 @@ input{width:100%;padding:12px;font-size:1rem;border:1px solid #ccc;border-radius
 <script src="config.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let token = "", correo = "", categorias = [];
+let token = "", correo = "", admin = false, categorias = [], panel = null;
 const cache = new Map();
 
 function crear(tag, texto, clase) {
@@ -67,6 +79,7 @@ async function alEntrar(respuesta) {
   try {
     const json = await pedir({});
     correo = json.correo;
+    admin = !!json.admin;
     categorias = json.carpetas;
     $("login").hidden = true;
     history.replaceState({}, "");
@@ -86,6 +99,7 @@ async function pintar(ruta) {
   const c = $("contenido");
   c.replaceChildren();
   $("estado").textContent = "";
+  if (ruta.panel) return pintarPanel(c, mio);
   if (!ruta.categoria) return pintarCategorias(c);
 
   const volver = crear("button", "‹ " + (ruta.marcha ? ruta.categoria : "Categorías"), "volver");
@@ -124,7 +138,13 @@ function pintarCategorias(c) {
     b.onclick = () => ir({ categoria: nombre });
     rejilla.append(b);
   });
-  c.append(crear("h1", "Inicio"), rejilla);
+  c.append(crear("h1", "Inicio"));
+  if (admin) {
+    const b = crear("button", "⚙ Administrar usuarios", "accion");
+    b.onclick = () => ir({ panel: "usuarios" });
+    c.append(b);
+  }
+  c.append(rejilla);
 }
 
 function pintarMarchas(c, ruta, marchas) {
@@ -146,6 +166,7 @@ function pintarMarchas(c, ruta, marchas) {
   filtrar();
 }
 
+// ---------- Ver y descargar PDF (el servidor comprueba que sea de tu instrumento) ----------
 const pdfs = new Map();
 async function pdfUrl(id) {
   if (pdfs.has(id)) return pdfs.get(id);
@@ -156,7 +177,7 @@ async function pdfUrl(id) {
   return url;
 }
 
-async function abrir(archivo, descargar, enlace,marcha) {
+async function abrir(archivo, descargar, enlace, marcha) {
   // La pestaña se abre al instante (antes de esperar al servidor) para que el móvil no la bloquee
   const ventana = descargar ? null : window.open("", "_blank");
   const texto = enlace.textContent;
@@ -166,7 +187,7 @@ async function abrir(archivo, descargar, enlace,marcha) {
     if (descargar) {
       const a = document.createElement("a");
       a.href = url;
-      a.download = (marcha ? marcha + " - " : "") + archivo.nombre;
+      a.download = (marcha ? marcha + " - " : "") + (admin && archivo.instrumento ? archivo.instrumento + " - " : "") + archivo.nombre;
       document.body.append(a);
       a.click();
       a.remove();
@@ -180,16 +201,120 @@ async function abrir(archivo, descargar, enlace,marcha) {
   }
 }
 
-function fila(archivo,marcha) {
+function fila(archivo, marcha) {
   const d = crear("div", "", "fila");
-  const ver = crear("a", archivo.nombre);
+  const ver = crear("a", (admin && archivo.instrumento ? archivo.instrumento + " · " : "") + archivo.nombre);
   ver.href = "#";
-  ver.onclick = ev => { ev.preventDefault(); abrir(archivo, false, ver); };
+  ver.onclick = ev => { ev.preventDefault(); abrir(archivo, false, ver, marcha); };
   const bajar = crear("a", "Descarga", "descarga");
   bajar.href = "#";
-    bajar.onclick = ev => { ev.preventDefault(); abrir(archivo, true, bajar, marcha); };
+  bajar.onclick = ev => { ev.preventDefault(); abrir(archivo, true, bajar, marcha); };
   d.append(ver, bajar);
   return d;
+}
+
+// ---------- Panel de administración: usuarios ----------
+function pintarPanel(c, mio) {
+  const volver = crear("button", "‹ Inicio", "volver");
+  volver.onclick = () => history.back();
+  const zona = crear("div");
+  c.append(volver, crear("h1", "Administración de usuarios"), zona);
+  cargarUsuarios(zona, mio, { accion: "usuarios" });
+}
+
+async function cargarUsuarios(zona, mio, datos, aviso) {
+  $("estado").textContent = "Cargando…";
+  try {
+    panel = await pedir(datos);
+    if (mio !== turno) return;
+    $("estado").textContent = aviso || "";
+    listaUsuarios(zona, mio);
+  } catch (e) {
+    if (mio === turno) $("estado").textContent = e.message; // la pantalla actual se queda como estaba
+  }
+}
+
+function listaUsuarios(zona, mio) {
+  zona.replaceChildren();
+  const nuevo = crear("button", "+ Añadir músico", "accion");
+  nuevo.onclick = () => formUsuario(zona, mio, null);
+  const buscar = crear("input");
+  buscar.placeholder = "Buscar por nombre, correo o instrumento";
+  const lista = crear("div");
+  const pintarLista = () => {
+    const q = normalizar(buscar.value);
+    lista.replaceChildren(...panel.usuarios
+      .filter(u => normalizar([u.nombre, u.correo, u.instrumentos.join(" ")].join(" ")).includes(q))
+      .map(u => tarjetaUsuario(u, zona, mio)));
+  };
+  buscar.oninput = pintarLista;
+  zona.append(nuevo, buscar, crear("p", panel.usuarios.length + " usuarios", "nota"), lista);
+  pintarLista();
+}
+
+function tarjetaUsuario(u, zona, mio) {
+  const d = crear("div", "", "usuario");
+  const info = crear("div");
+  const titulo = crear("div");
+  titulo.append(crear("strong", u.nombre || u.correo));
+  if (u.admin) titulo.append(crear("span", "Admin", "insignia"));
+  info.append(titulo, crear("div", u.correo, "nota"), crear("div", u.instrumentos.join(", ") || "Sin instrumentos", "nota"));
+  const botones = crear("div", "", "botones");
+  const ed = crear("button", "Editar", "peque");
+  ed.onclick = () => formUsuario(zona, mio, u);
+  const bo = crear("button", "Eliminar", "peque rojo");
+  bo.onclick = () => {
+    if (!confirm("¿Eliminar a " + (u.nombre || u.correo) + "? Dejará de ver las partituras.")) return;
+    cargarUsuarios(zona, mio, { accion: "borrarUsuario", correo: u.correo }, "Usuario eliminado.");
+  };
+  botones.append(ed, bo);
+  d.append(info, botones);
+  return d;
+}
+
+function formUsuario(zona, mio, u) {
+  zona.replaceChildren();
+  zona.append(crear("h2", u ? "Editar usuario" : "Añadir músico"));
+  const correoIn = crear("input");
+  correoIn.type = "email";
+  correoIn.placeholder = "Correo de Google (obligatorio)";
+  correoIn.value = u ? u.correo : "";
+  if (u) correoIn.readOnly = true;
+  const nombreIn = crear("input");
+  nombreIn.placeholder = "Nombre";
+  nombreIn.value = u ? u.nombre : "";
+
+  const marcados = new Set(u ? u.instrumentos.map(normalizar) : []);
+  const rejilla = crear("div", "", "checks");
+  const casillas = panel.instrumentos.map(i => {
+    const l = crear("label", "", "check");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.value = i;
+    cb.checked = marcados.has(normalizar(i));
+    l.append(cb, document.createTextNode(i));
+    rejilla.append(l);
+    return cb;
+  });
+
+  const lAdm = crear("label", "", "check");
+  const adm = document.createElement("input");
+  adm.type = "checkbox";
+  adm.checked = !!(u && u.admin);
+  lAdm.append(adm, document.createTextNode("Administrador (ve todas las partituras y gestiona usuarios)"));
+
+  const guardar = crear("button", "Guardar", "accion");
+  guardar.onclick = () => cargarUsuarios(zona, mio, {
+    accion: "guardarUsuario",
+    correo: correoIn.value.trim(),
+    nombre: nombreIn.value.trim(),
+    instrumentos: casillas.filter(cb => cb.checked).map(cb => cb.value),
+    admin: adm.checked
+  }, "Guardado.");
+  const cancelar = crear("button", "Cancelar", "accion gris");
+  cancelar.onclick = () => listaUsuarios(zona, mio);
+
+  zona.append(correoIn, nombreIn, crear("p", "Instrumentos", "nota"), rejilla, lAdm, guardar, cancelar);
 }
 
 function iniciar() {
