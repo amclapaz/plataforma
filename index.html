@@ -5,92 +5,164 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Partituras de la banda</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:0 auto;max-width:520px;padding:20px;background:#faf8f5;color:#222}
-h1{font-size:1.4rem}
-button.item,a.item{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:16px;font-size:1.05rem;text-align:left;border:1px solid #ddd;border-radius:10px;background:#fff;color:#222;text-decoration:none;cursor:pointer}
-#volver{background:none;border:0;color:#8a1c2b;font-size:1rem;padding:8px 0;cursor:pointer}
-input{width:100%;box-sizing:border-box;padding:12px;font-size:1rem;border:1px solid #ddd;border-radius:10px}
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;margin:0;background:#fff;color:#222}
+header{display:flex;gap:12px;align-items:center;padding:14px 16px;background:linear-gradient(90deg,#1b2a57,#403e73);color:#fff;font-weight:600;line-height:1.3}
+header img{width:60px;height:60px;object-fit:contain}
+.caja{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.6rem;margin:14px 0}
+.volver{background:#132857;color:#fff;border:0;border-radius:6px;padding:11px 16px;font-size:1rem;cursor:pointer}
+.rejilla{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.tarjeta{border:1px solid #ddd;border-radius:6px;overflow:hidden;background:#fff;padding:0;text-align:left;cursor:pointer}
+.tarjeta .foto{display:block;width:100%;aspect-ratio:16/10;background:#403e73}
+.tarjeta img{width:100%;height:100%;object-fit:cover;display:block}
+.tarjeta span.titulo{display:block;padding:12px;color:#244a9e;text-decoration:underline;font-weight:700}
+.marcha{display:flex;gap:8px;width:100%;background:none;border:0;border-bottom:1px solid #eee;padding:12px 2px;font-size:1.05rem;color:#244a9e;text-align:left;cursor:pointer}
+.fila{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #ddd;padding:12px 0}
+.fila a{color:#244a9e;overflow-wrap:anywhere}
+.fila a.descarga{background:#478144;color:#fff;text-decoration:none;border-radius:6px;padding:11px 16px}
+input{width:100%;padding:12px;font-size:1rem;border:1px solid #ccc;border-radius:6px;margin-bottom:8px}
 </style>
 </head>
 <body>
-<h1>Partituras de la banda</h1>
-<div id="login"></div>
-<p id="estado">Entra con tu cuenta de Gmail.</p>
-<main id="contenido"></main>
+<header>
+  <img src="img/escudo.png" alt="" onerror="this.remove()">
+  <div>Asociación Músico Cultural<br>Ntra. Sra. de la Paz<br>Marmolejo (Jaén)</div>
+</header>
+<div class="caja">
+  <div id="login"></div>
+  <p id="estado">Entra con tu cuenta de Gmail.</p>
+  <main id="contenido"></main>
+</div>
 
+<script src="config.js"></script>
 <script>
-// ===== RELLENAR =====
-const CLIENT_ID = "4881905404-6kkjrscd81pip5os0rj33ofmi5bidb1a.apps.googleusercontent.com";
-const API_URL   = "https://script.google.com/macros/s/AKfycbx8iYSOlW3t8ZFRk9dwkqpWAHCDboy7ENdUyHvxDgYx5ysveHh6j6ziEDt2sAIHQDHR/exec";
-
 const $ = id => document.getElementById(id);
-let datos = [];
+let token = "", correo = "", categorias = [];
+const cache = new Map();
 
 function crear(tag, texto, clase) {
   const e = document.createElement(tag);
-  e.textContent = texto;
+  if (texto) e.textContent = texto;
   if (clase) e.className = clase;
   return e;
 }
+const normalizar = t => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+// "Semana Santa" -> "semana-santa" (nombre de la foto en img/)
+const slug = t => normalizar(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-async function entrar(respuesta) {
-  $("estado").textContent = "Cargando tus partituras…";
+async function pedir(datos) {
+  // Sin cabeceras: así el navegador no hace preflight CORS, que Apps Script no admite
+  const r = await fetch(API_URL, { method: "POST", body: JSON.stringify({ token, ...datos }) });
+  const json = await r.json();
+  if (json.caducada) { $("login").hidden = false; $("contenido").replaceChildren(); }
+  if (json.error) throw new Error(json.error);
+  return json;
+}
+
+async function alEntrar(respuesta) {
+  token = respuesta.credential;
+  cache.clear();
+  $("estado").textContent = "Cargando…";
   try {
-    // Sin cabeceras: así el navegador no hace preflight CORS, que Apps Script no admite
-    const r = await fetch(API_URL, { method: "POST", body: respuesta.credential });
-    const json = await r.json();
-    if (json.error) { $("estado").textContent = json.error; return; }
-    datos = json.instrumentos;
+    const json = await pedir({});
+    correo = json.correo;
+    categorias = json.carpetas;
     $("login").hidden = true;
-    verSecciones();
+    history.replaceState({}, "");
+    pintar({});
   } catch (e) {
-    $("estado").textContent = "No se ha podido conectar. Vuelve a intentarlo.";
+    $("estado").textContent = e.message;
   }
 }
 
-function verSecciones() {
+// El botón "atrás" del móvil vuelve a la pantalla anterior
+function ir(ruta) { history.pushState(ruta, ""); pintar(ruta); }
+window.onpopstate = e => { if (token) pintar(e.state || {}); };
+
+let turno = 0;
+async function pintar(ruta) {
+  const mio = ++turno;
   const c = $("contenido");
   c.replaceChildren();
-  $("estado").textContent = "Elige una sección";
-  datos.forEach(ins => ins.secciones.forEach(sec => {
-    const nombre = datos.length > 1 ? sec.nombre + " · " + ins.instrumento : sec.nombre;
-    const b = crear("button", nombre, "item");
-    b.onclick = () => verMarchas(sec, ins.instrumento);
-    c.append(b);
-  }));
+  $("estado").textContent = "";
+  if (!ruta.categoria) return pintarCategorias(c);
+
+  const volver = crear("button", "‹ " + (ruta.marcha ? ruta.categoria : "Categorías"), "volver");
+  volver.onclick = () => history.back();
+  c.append(volver, crear("h1", ruta.marcha || ruta.categoria));
+
+  const clave = JSON.stringify([ruta.categoria, ruta.marcha]);
+  try {
+    let datos = cache.get(clave);
+    if (!datos) {
+      $("estado").textContent = "Cargando…";
+      datos = await pedir(ruta);
+      cache.set(clave, datos);
+    }
+    if (mio !== turno) return; // el usuario ya está en otra pantalla
+    $("estado").textContent = "";
+    if (datos.carpetas.length) pintarMarchas(c, ruta, datos.carpetas);
+    datos.archivos.forEach(a => c.append(fila(a)));
+    if (!datos.carpetas.length && !datos.archivos.length) $("estado").textContent = "Aún no hay partituras aquí.";
+  } catch (e) {
+    if (mio === turno) $("estado").textContent = e.message;
+  }
 }
 
-function verMarchas(sec, instrumento) {
-  const c = $("contenido");
-  $("estado").textContent = sec.nombre + " · " + instrumento;
-  const volver = crear("button", "← Volver");
-  volver.id = "volver";
-  volver.onclick = verSecciones;
-  const buscar = document.createElement("input");
+function pintarCategorias(c) {
+  const rejilla = crear("div", "", "rejilla");
+  categorias.forEach(nombre => {
+    const b = crear("button", "", "tarjeta");
+    const foto = crear("span", "", "foto");
+    const img = crear("img");
+    img.alt = "";
+    img.onerror = () => img.remove();
+    img.src = "img/" + slug(nombre) + ".jpg";
+    foto.append(img);
+    b.append(foto, crear("span", nombre, "titulo"));
+    b.onclick = () => ir({ categoria: nombre });
+    rejilla.append(b);
+  });
+  c.append(crear("h1", "Inicio"), rejilla);
+}
+
+function pintarMarchas(c, ruta, marchas) {
+  const buscar = crear("input");
   buscar.placeholder = "Buscar marcha";
-  const lista = document.createElement("div");
-  const pintar = () => {
+  const lista = crear("div");
+  const filtrar = () => {
     const q = normalizar(buscar.value);
-    lista.replaceChildren(...sec.marchas
-      .filter(m => normalizar(m.nombre).includes(q))
+    lista.replaceChildren(...marchas
+      .filter(m => normalizar(m).includes(q))
       .map(m => {
-        const a = crear("a", m.nombre, "item");
-        a.href = m.url;
-        a.target = "_blank";
-        a.rel = "noopener";
-        return a;
+        const b = crear("button", "📁 " + m, "marcha");
+        b.onclick = () => ir({ categoria: ruta.categoria, marcha: m });
+        return b;
       }));
   };
-  buscar.oninput = pintar;
-  c.replaceChildren(volver, buscar, lista);
-  pintar();
+  buscar.oninput = filtrar;
+  c.append(buscar, lista);
+  filtrar();
 }
 
-const normalizar = t => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+function fila(archivo) {
+  const d = crear("div", "", "fila");
+  const cuenta = "authuser=" + encodeURIComponent(correo);
+  const ver = crear("a", archivo.nombre);
+  ver.href = "https://drive.google.com/file/d/" + archivo.id + "/view?" + cuenta;
+  ver.target = "_blank";
+  ver.rel = "noopener";
+  const bajar = crear("a", "Descarga", "descarga");
+  bajar.href = "https://drive.google.com/uc?export=download&id=" + archivo.id + "&" + cuenta;
+  d.append(ver, bajar);
+  return d;
+}
 
 function iniciar() {
-  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: entrar });
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: alEntrar, auto_select: true });
   google.accounts.id.renderButton($("login"), { size: "large", text: "signin_with" });
+  google.accounts.id.prompt();
 }
 </script>
 <script src="https://accounts.google.com/gsi/client" async onload="iniciar()"></script>
