@@ -146,15 +146,48 @@ function pintarMarchas(c, ruta, marchas) {
   filtrar();
 }
 
+const pdfs = new Map();
+async function pdfUrl(id) {
+  if (pdfs.has(id)) return pdfs.get(id);
+  const json = await pedir({ archivo: id });
+  const bytes = Uint8Array.from(atob(json.base64), c => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  pdfs.set(id, url);
+  return url;
+}
+
+async function abrir(archivo, descargar, enlace) {
+  // La pestaña se abre al instante (antes de esperar al servidor) para que el móvil no la bloquee
+  const ventana = descargar ? null : window.open("", "_blank");
+  const texto = enlace.textContent;
+  enlace.textContent = "Cargando…";
+  try {
+    const url = await pdfUrl(archivo.id);
+    if (descargar) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = archivo.nombre;
+      document.body.append(a);
+      a.click();
+      a.remove();
+    } else if (ventana) ventana.location.href = url;
+    else window.open(url, "_blank");
+  } catch (e) {
+    if (ventana) ventana.close();
+    $("estado").textContent = e.message;
+  } finally {
+    enlace.textContent = texto;
+  }
+}
+
 function fila(archivo) {
   const d = crear("div", "", "fila");
-  const cuenta = "authuser=" + encodeURIComponent(correo);
   const ver = crear("a", archivo.nombre);
-  ver.href = "https://drive.google.com/file/d/" + archivo.id + "/view?" + cuenta;
-  ver.target = "_blank";
-  ver.rel = "noopener";
+  ver.href = "#";
+  ver.onclick = ev => { ev.preventDefault(); abrir(archivo, false, ver); };
   const bajar = crear("a", "Descarga", "descarga");
-  bajar.href = "https://drive.google.com/uc?export=download&id=" + archivo.id + "&" + cuenta;
+  bajar.href = "#";
+  bajar.onclick = ev => { ev.preventDefault(); abrir(archivo, true, bajar); };
   d.append(ver, bajar);
   return d;
 }
