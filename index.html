@@ -22,6 +22,12 @@ h2{font-size:1.25rem;margin:14px 0 8px}
 .fila{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #ddd;padding:12px 0}
 .fila a{color:#244a9e;overflow-wrap:anywhere}
 .fila a.descarga{background:#478144;color:#fff;text-decoration:none;border-radius:6px;padding:11px 16px}
+select{width:100%;padding:12px;font-size:1rem;border:1px solid #ccc;border-radius:6px;margin-bottom:8px;background:#fff}
+.subida{display:grid;grid-template-columns:1fr minmax(120px,170px);gap:6px 10px;align-items:center;border-bottom:1px solid #ddd;padding:10px 0}
+.subida select{margin:0}
+.subida .nota{grid-column:1/-1}
+.oculta{opacity:.55}
+.barra{display:flex;flex-wrap:wrap;gap:4px}
 input{width:100%;padding:12px;font-size:1rem;border:1px solid #ccc;border-radius:6px;margin-bottom:8px}
 input[type=checkbox]{width:auto;padding:0;margin:0 8px 0 0}
 .accion{background:#478144;color:#fff;border:0;border-radius:6px;padding:11px 16px;font-size:1rem;cursor:pointer;margin:8px 8px 8px 0}
@@ -50,7 +56,7 @@ input[type=checkbox]{width:auto;padding:0;margin:0 8px 0 0}
 <script src="config.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let token = "", correo = "", admin = false, categorias = [], panel = null;
+let token = "", correo = "", admin = false, categorias = [], panel = null, fich = null, estiloSel = "";
 const cache = new Map();
 
 function crear(tag, texto, clase) {
@@ -68,7 +74,7 @@ async function pedir(datos) {
   const r = await fetch(API_URL, { method: "POST", body: JSON.stringify({ token, ...datos }) });
   const json = await r.json();
   if (json.caducada) { $("login").hidden = false; $("contenido").replaceChildren(); }
-  if (json.error) throw new Error(json.error);
+  if (json.error) { const err = new Error(json.error); err.datos = json; throw err; }
   return json;
 }
 
@@ -99,6 +105,9 @@ async function pintar(ruta) {
   const c = $("contenido");
   c.replaceChildren();
   $("estado").textContent = "";
+  if (ruta.panel === "ficheros") return pintarFicheros(c, mio);
+  if (ruta.panel === "marcha") return pintarMarchaAdmin(c, mio, ruta);
+  if (ruta.panel === "subir") return pintarSubir(c, mio, ruta);
   if (ruta.panel) return pintarPanel(c, mio);
   if (!ruta.categoria) return pintarCategorias(c);
 
@@ -142,7 +151,9 @@ function pintarCategorias(c) {
   if (admin) {
     const b = crear("button", "⚙ Administrar usuarios", "accion");
     b.onclick = () => ir({ panel: "usuarios" });
-    c.append(b);
+    const f = crear("button", "📁 Administrar ficheros", "accion");
+    f.onclick = () => ir({ panel: "ficheros" });
+    c.append(b, f);
   }
   c.append(rejilla);
 }
@@ -315,6 +326,234 @@ function formUsuario(zona, mio, u) {
   cancelar.onclick = () => listaUsuarios(zona, mio);
 
   zona.append(correoIn, nombreIn, crear("p", "Instrumentos", "nota"), rejilla, lAdm, guardar, cancelar);
+}
+
+// ---------- Panel de administración: ficheros ----------
+const botonAtras = () => { const b = crear("button", "‹ Atrás", "volver"); b.onclick = () => history.back(); return b; };
+
+async function cargarFich(mio) {
+  $("estado").textContent = "Cargando…";
+  try { fich = await pedir({ accion: "estructura" }); }
+  catch (e) { if (mio === turno) $("estado").textContent = e.message; return false; }
+  if (mio !== turno) return false;
+  $("estado").textContent = "";
+  return true;
+}
+
+async function pintarFicheros(c, mio) {
+  c.append(botonAtras(), crear("h1", "Administración de ficheros"));
+  if (!(await cargarFich(mio))) return;
+  if (!fich.estilos.some(e => e.nombre === estiloSel)) estiloSel = fich.estilos.length ? fich.estilos[0].nombre : "";
+  const sel = crear("select");
+  fich.estilos.forEach(e => {
+    const o = crear("option", e.nombre + " (" + e.marchas.length + ")");
+    o.value = e.nombre;
+    sel.append(o);
+  });
+  sel.value = estiloSel;
+  const subir = crear("button", "⬆ Subir partituras", "accion");
+  subir.onclick = () => ir({ panel: "subir", estilo: sel.value });
+  const buscar = crear("input");
+  buscar.placeholder = "Buscar marcha";
+  const lista = crear("div");
+  const pintarLista = () => {
+    estiloSel = sel.value;
+    const est = fich.estilos.find(e => e.nombre === sel.value);
+    if (!est) return;
+    const q = normalizar(buscar.value);
+    lista.replaceChildren(...est.marchas.filter(m => normalizar(m.nombre).includes(q)).map(m => {
+      const b = crear("button", (m.visible ? "📁 " : "🚫 ") + m.nombre + (m.n ? "  (" + m.n + ")" : "  (vacía)"), "marcha" + (m.visible ? "" : " oculta"));
+      b.onclick = () => ir({ panel: "marcha", estilo: est.nombre, marcha: m.nombre });
+      return b;
+    }));
+  };
+  sel.onchange = pintarLista;
+  buscar.oninput = pintarLista;
+  c.append(subir, sel, buscar, lista);
+  pintarLista();
+}
+
+async function pintarMarchaAdmin(c, mio, ruta) {
+  const { estilo, marcha } = ruta;
+  c.append(botonAtras(), crear("h1", marcha), crear("p", estilo, "nota"));
+  $("estado").textContent = "Cargando…";
+  let datos;
+  try {
+    datos = await pedir({ accion: "archivosMarcha", estilo, marcha });
+    if (!fich) fich = await pedir({ accion: "estructura" });
+  } catch (e) {
+    if (mio === turno) $("estado").textContent = e.message;
+    return;
+  }
+  if (mio !== turno) return;
+  $("estado").textContent = "";
+
+  // Hace la acción y vuelve a pintar la pantalla (con la ruta nueva si cambia el nombre o el estilo)
+  const hacer = async (peticion, rutaNueva, mensaje) => {
+    $("estado").textContent = "Guardando…";
+    try {
+      await pedir(peticion);
+      cache.clear();
+      fich = null;
+      if (rutaNueva === "atras") { history.back(); return; }
+      history.replaceState(rutaNueva, "");
+      await pintar(rutaNueva);
+      if (!$("estado").textContent) $("estado").textContent = mensaje;
+    } catch (e) { $("estado").textContent = e.message; }
+  };
+
+  if (!datos.visible) c.append(crear("p", "🚫 Oculta: los músicos no la ven.", "nota"));
+  const barra = crear("div", "", "barra");
+  const nuevos = crear("button", "+ Añadir partituras", "accion");
+  nuevos.onclick = () => ir({ panel: "subir", estilo, marcha });
+  const ocultar = crear("button", datos.visible ? "Ocultar" : "Mostrar", "accion gris");
+  ocultar.onclick = () => hacer({ accion: "ocultarMarcha", estilo, marcha, visible: !datos.visible }, ruta, datos.visible ? "Marcha oculta." : "Marcha visible.");
+  const renombrar = crear("button", "Renombrar", "accion gris");
+  renombrar.onclick = () => {
+    const nuevo = prompt("Nuevo nombre de la marcha:", marcha);
+    if (nuevo === null || !nuevo.trim() || nuevo.trim() === marcha) return;
+    hacer({ accion: "renombrarMarcha", estilo, marcha, nuevo: nuevo.trim() }, { panel: "marcha", estilo, marcha: nuevo.trim() }, "Renombrada.");
+  };
+  const borrar = crear("button", "Eliminar marcha", "accion gris");
+  borrar.onclick = () => {
+    if (!confirm("¿Eliminar la marcha «" + marcha + "» con sus " + datos.archivos.length + " archivos?\nSe manda a la papelera de Drive (se puede recuperar desde allí).")) return;
+    hacer({ accion: "eliminarMarcha", estilo, marcha }, "atras");
+  };
+  barra.append(nuevos, ocultar, renombrar, borrar);
+  c.append(barra);
+
+  const otros = fich.estilos.filter(e => e.nombre !== estilo);
+  if (otros.length) {
+    const sel = crear("select");
+    otros.forEach(e => { const o = crear("option", e.nombre); o.value = e.nombre; sel.append(o); });
+    const mover = crear("button", "Mover a este estilo", "accion gris");
+    mover.onclick = () => {
+      if (!confirm("¿Mover «" + marcha + "» de " + estilo + " a " + sel.value + "?")) return;
+      hacer({ accion: "moverMarcha", estilo, marcha, destino: sel.value }, { panel: "marcha", estilo: sel.value, marcha }, "Movida a " + sel.value + ".");
+    };
+    c.append(crear("p", "Mover de estilo", "nota"), sel, mover);
+  }
+
+  c.append(crear("h2", datos.archivos.length + " archivos"));
+  if (!datos.archivos.length) c.append(crear("p", "Esta marcha no tiene archivos.", "nota"));
+  datos.archivos.forEach(a => {
+    const d = crear("div", "", "usuario");
+    const info = crear("div");
+    info.append(crear("strong", a.instrumento), crear("div", a.nombre, "nota"));
+    const bo = crear("button", "Eliminar", "peque rojo");
+    bo.onclick = () => {
+      if (!confirm("¿Eliminar " + a.instrumento + " · " + a.nombre + "?\nSe manda a la papelera de Drive.")) return;
+      hacer({ accion: "eliminarArchivo", id: a.id }, ruta, "Archivo eliminado.");
+    };
+    d.append(info, bo);
+    c.append(d);
+  });
+}
+
+// Adivina el instrumento por el nombre del archivo (el usuario puede corregirlo)
+const ALIAS = { trp: "trompeta", tpt: "trompeta", trb: "trombon", cl: "clarinete", clar: "clarinete", fl: "flauta", flt: "flauta",
+  bomb: "bombardino", bmb: "bombardino", perc: "percusion", caja: "percusion", bombo: "percusion", platos: "percusion", timbales: "percusion",
+  tba: "tuba", cor: "corneta", sax: "saxofon", fag: "fagot", fgl: "fliscorno", vl: "violin", vc: "violonchello" };
+function adivinar(nombre, instrumentos) {
+  const t = normalizar(nombre.replace(/\.pdf$/i, "")).replace(/[^a-z0-9]+/g, " ").trim();
+  const palabras = t.split(" ");
+  let mejor = "", puntos = 0;
+  instrumentos.forEach(i => {
+    const n = normalizar(i);
+    let p = 0;
+    if (palabras.includes(n) || palabras.includes(n + "s") || (n.includes(" ") && t.includes(n))) p = n.length + 10;
+    else if (palabras.some(w => ALIAS[w] && n.startsWith(ALIAS[w]))) p = 1;
+    if (p > puntos) { puntos = p; mejor = i; }
+  });
+  return mejor;
+}
+
+const leerBase64 = f => new Promise((ok, mal) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).split(",")[1]);
+  r.onerror = () => mal(new Error("No se pudo leer " + f.name));
+  r.readAsDataURL(f);
+});
+
+async function pintarSubir(c, mio, ruta) {
+  c.append(botonAtras(), crear("h1", "Subir partituras"));
+  if (!fich && !(await cargarFich(mio))) return;
+  const selE = crear("select");
+  fich.estilos.forEach(e => { const o = crear("option", e.nombre); o.value = e.nombre; selE.append(o); });
+  selE.value = fich.estilos.some(e => e.nombre === ruta.estilo) ? ruta.estilo : (estiloSel || selE.value);
+
+  const marchaIn = crear("input");
+  marchaIn.placeholder = "Nombre de la marcha (elige una existente o escribe una nueva)";
+  marchaIn.value = ruta.marcha || "";
+  marchaIn.setAttribute("list", "lista-marchas");
+  const dl = crear("datalist");
+  dl.id = "lista-marchas";
+  const llenar = () => {
+    const est = fich.estilos.find(e => e.nombre === selE.value);
+    dl.replaceChildren(...(est ? est.marchas : []).map(m => { const o = document.createElement("option"); o.value = m.nombre; return o; }));
+  };
+  selE.onchange = llenar;
+  llenar();
+
+  const arch = crear("input");
+  arch.type = "file";
+  arch.accept = "application/pdf,.pdf";
+  arch.multiple = true;
+  const tabla = crear("div");
+  const filas = [];
+  arch.onchange = () => {
+    tabla.replaceChildren();
+    filas.length = 0;
+    [...arch.files].forEach(file => {
+      const d = crear("div", "", "subida");
+      const sel = crear("select");
+      const vacio = crear("option", "— instrumento —");
+      vacio.value = "";
+      sel.append(vacio);
+      fich.instrumentos.forEach(i => { const o = crear("option", i); o.value = i; sel.append(o); });
+      sel.value = adivinar(file.name, fich.instrumentos);
+      const estado = crear("div", "", "nota");
+      d.append(crear("span", file.name), sel, estado);
+      tabla.append(d);
+      filas.push({ file, sel, estado, hecho: false });
+    });
+  };
+
+  const subir = crear("button", "Subir", "accion");
+  subir.onclick = async () => {
+    const estilo = selE.value, marcha = marchaIn.value.trim();
+    if (!marcha) { $("estado").textContent = "Escribe el nombre de la marcha."; return; }
+    if (!filas.length) { $("estado").textContent = "Elige los PDF."; return; }
+    if (filas.some(r => !r.hecho && !r.sel.value)) { $("estado").textContent = "Elige el instrumento de cada archivo."; return; }
+    subir.disabled = true;
+    let ok = 0, fallos = 0;
+    for (const r of filas) {
+      if (r.hecho) continue;
+      r.estado.textContent = "Subiendo…";
+      try {
+        if (r.file.size > 20 * 1024 * 1024) throw new Error("Pesa más de 20 MB.");
+        const peticion = { accion: "subirArchivo", estilo, marcha, instrumento: r.sel.value, nombre: r.file.name, base64: await leerBase64(r.file) };
+        try { await pedir(peticion); }
+        catch (e) {
+          if (e.datos && e.datos.existe && confirm(e.message + "\n¿Reemplazarlo? El antiguo irá a la papelera.")) await pedir({ ...peticion, reemplazar: true });
+          else throw e;
+        }
+        r.hecho = true;
+        r.sel.disabled = true;
+        r.estado.textContent = "✓ Subido";
+        ok++;
+      } catch (e) {
+        r.estado.textContent = "✗ " + e.message;
+        fallos++;
+      }
+    }
+    cache.clear();
+    try { fich = await pedir({ accion: "estructura" }); llenar(); } catch (e) { /* se recarga al volver */ }
+    subir.disabled = false;
+    $("estado").textContent = ok + " subidos" + (fallos ? " y " + fallos + " con error (revisa la lista)" : ".");
+  };
+
+  c.append(crear("p", "Estilo", "nota"), selE, marchaIn, dl, crear("p", "PDF (puedes elegir varios). Se adivina el instrumento por el nombre; corrígelo si hace falta.", "nota"), arch, tabla, subir);
 }
 
 function iniciar() {
