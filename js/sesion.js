@@ -94,7 +94,7 @@ function pantallaCambio(obligatorio) {
   c.append(crear("h1", obligatorio ? "Elige tu contraseña" : "Cambiar contraseña"));
   if (obligatorio) c.append(crear("p", "Es tu primer acceso (o te han restablecido la contraseña). Escribe la temporal y elige una nueva de al menos 8 caracteres."));
   const f = crear("form", "", "formclave");
-  const campo = (ph, auto) => { const i = crear("input"); i.type = "password"; i.placeholder = ph; i.autocomplete = auto; f.append(i); return i; };
+  const campo = (ph, auto) => { const i = crear("input"); i.type = "password"; i.placeholder = ph; i.setAttribute("aria-label", ph); i.autocomplete = auto; f.append(i); return i; };
   const actual = campo(obligatorio ? "Contraseña temporal" : "Contraseña actual", "current-password");
   const nueva = campo("Nueva contraseña", "new-password");
   const repite = campo("Repite la nueva contraseña", "new-password");

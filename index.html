@@ -2,28 +2,47 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07294f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="img/icono-192.png">
+<link rel="apple-touch-icon" href="img/icono-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Partituras">
 <title>Partituras de la banda</title>
-<link rel="stylesheet" href="css/estilos.css">
+<!-- Aplica el tema guardado antes de pintar, para que no parpadee -->
+<script>try{var t=localStorage.getItem("partituras.tema");if(t==="claro"||t==="oscuro")document.documentElement.dataset.tema=t}catch(e){}</script>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/componentes.css">
+<link rel="stylesheet" href="css/vistas.css">
 </head>
 <body>
-<header>
-  <img src="img/escudo.png" alt="" onerror="this.remove()">
-  <div>Asociación Músico Cultural<br>Ntra. Sra. de la Paz<br>Marmolejo (Jaén)</div>
-  <button id="cambiar" class="cambiar" hidden style="margin-left:auto">Cambiar contraseña</button>
-  <button id="salir" class="salir" hidden style="margin-left:0">Cerrar sesión</button>
+<header class="cabecera">
+  <img class="escudo" src="img/escudo.webp" width="42" height="44" alt="" onerror="this.onerror=null;this.src='img/escudo.png'">
+  <div class="marca">
+    <strong>Ntra. Sra. de la Paz</strong>
+    <span>Asociación Músico Cultural · Marmolejo</span>
+  </div>
+  <div class="acciones">
+    <button id="tema" class="icono-btn" type="button"><span class="etq">Oscuro</span></button>
+    <button id="cambiar" class="icono-btn" type="button" hidden aria-label="Cambiar contraseña" title="Cambiar contraseña"><span class="etq">Contraseña</span></button>
+    <button id="salir" class="icono-btn" type="button" hidden aria-label="Cerrar sesión" title="Cerrar sesión"><span class="etq">Salir</span></button>
+  </div>
 </header>
 <div class="caja">
-  <div id="login">
+  <section id="login" aria-label="Iniciar sesión">
     <div id="gbtn"></div>
-    <div class="sep">— o entra con usuario y contraseña —</div>
+    <div class="sep">o con usuario y contraseña</div>
     <form id="formclave" class="formclave">
-      <input id="usr" autocomplete="username" placeholder="Usuario (por ejemplo nombre.apellido)" autocapitalize="none">
+      <label class="sr" for="usr">Usuario</label>
+      <input id="usr" autocomplete="username" placeholder="Usuario (nombre.apellido)" autocapitalize="none">
+      <label class="sr" for="pwd">Contraseña</label>
       <input id="pwd" type="password" autocomplete="current-password" placeholder="Contraseña">
       <button class="accion" type="submit">Entrar</button>
     </form>
-  </div>
-  <p id="estado">Entra con Google o con tu usuario y contraseña.</p>
+  </section>
+  <p id="estado" role="status" aria-live="polite">Entra con Google o con tu usuario y contraseña.</p>
   <main id="contenido"></main>
 </div>
 

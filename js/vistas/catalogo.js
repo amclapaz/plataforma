@@ -1,5 +1,5 @@
 // Vista de los músicos: estilos, marchas y partituras. Todo sale del catálogo ya cargado (sin esperas).
-import { $, crear, normalizar, slug, botonAtras } from "../util.js";
+import { $, crear, boton, campo, filaLista, normalizar, slug, botonAtras } from "../util.js";
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 import { ir } from "../router.js";
@@ -8,7 +8,7 @@ export function pintarCatalogo(c, mio, ruta) {
   const estilo = ruta.categoria && S.catalogo.find(e => e.n === ruta.categoria);
   if (!estilo) return pintarCategorias(c);
 
-  c.append(botonAtras("‹ " + (ruta.marcha ? ruta.categoria : "Categorías")), crear("h1", ruta.marcha || ruta.categoria));
+  c.append(botonAtras(ruta.marcha ? ruta.categoria : "Categorías"), crear("h1", ruta.marcha || ruta.categoria));
 
   if (!ruta.marcha) {
     if (estilo.m.length) pintarMarchas(c, ruta, estilo.m.map(m => m.n));
@@ -17,10 +17,28 @@ export function pintarCatalogo(c, mio, ruta) {
   }
   const marcha = estilo.m.find(m => m.n === ruta.marcha);
   if (!marcha || !marcha.a.length) { $("estado").textContent = "Aún no hay partituras aquí."; return; }
-  marcha.a.forEach(a => c.append(fila(a, ruta.marcha)));
+  marcha.a.forEach(a => c.append(tarjetaPartitura(a, ruta.marcha)));
 }
 
+// ---------- Inicio: búsqueda global y estilos ----------
 function pintarCategorias(c) {
+  c.append(crear("h1", "Inicio"));
+  const rejilla = tarjetasEstilos();
+  const resultados = crear("div");
+  resultados.hidden = true;
+  if (S.catalogo.length) c.append(buscadorGlobal(rejilla, resultados));
+  if (S.admin) {
+    const usuarios = boton("Administrar usuarios", "accion gris", "usuarios");
+    usuarios.onclick = () => ir({ panel: "usuarios" });
+    const ficheros = boton("Administrar ficheros", "accion gris", "carpeta");
+    ficheros.onclick = () => ir({ panel: "ficheros" });
+    c.append(usuarios, ficheros);
+  }
+  if (!S.catalogo.length) $("estado").textContent = "Aún no hay partituras para tu instrumento.";
+  c.append(resultados, rejilla);
+}
+
+function tarjetasEstilos() {
   const rejilla = crear("div", "", "rejilla");
   S.catalogo.forEach(e => {
     const nombre = e.n;
@@ -28,35 +46,63 @@ function pintarCategorias(c) {
     const foto = crear("span", "", "foto");
     const img = crear("img");
     img.alt = "";
-    img.onerror = () => img.remove();
-    img.src = "img/" + slug(nombre) + ".jpg";
+    img.loading = "lazy";
+    // Foto ligera en WebP; si no existe, la .jpg original; si tampoco, queda el fondo azul
+    img.onerror = () => { img.onerror = () => img.remove(); img.src = "img/" + slug(nombre) + ".jpg"; };
+    img.src = "img/" + slug(nombre) + ".webp";
     foto.append(img);
     b.append(foto, crear("span", nombre, "titulo"));
     b.onclick = () => ir({ categoria: nombre });
     rejilla.append(b);
   });
-  c.append(crear("h1", "Inicio"));
-  if (S.admin) {
-    const usuarios = crear("button", "⚙ Administrar usuarios", "accion");
-    usuarios.onclick = () => ir({ panel: "usuarios" });
-    const ficheros = crear("button", "📁 Administrar ficheros", "accion");
-    ficheros.onclick = () => ir({ panel: "ficheros" });
-    c.append(usuarios, ficheros);
-  }
-  if (!S.catalogo.length) $("estado").textContent = "Aún no hay partituras para tu instrumento.";
-  c.append(rejilla);
+  return rejilla;
 }
 
+// Índice de todas las marchas (se rehace solo si cambia el catálogo)
+let indice = { ref: null, datos: [] };
+function indiceMarchas() {
+  if (indice.ref !== S.catalogo) {
+    indice = { ref: S.catalogo, datos: S.catalogo.flatMap(e => e.m.map(m => ({ estilo: e.n, marcha: m.n, clave: normalizar(m.n) }))) };
+  }
+  return indice.datos;
+}
+
+const MAX_RESULTADOS = 60;
+
+/** Buscador sobre TODAS las marchas de todos los estilos: sale del catálogo en memoria, así que es instantáneo. */
+function buscadorGlobal(rejilla, resultados) {
+  const buscar = campo("Buscar una marcha en todos los estilos", "Buscar una marcha en todos los estilos");
+  buscar.type = "search";
+  buscar.oninput = () => {
+    const q = normalizar(buscar.value.trim());
+    const activo = q.length >= 2;
+    rejilla.hidden = activo;
+    resultados.hidden = !activo;
+    if (!activo) return;
+    const hallados = indiceMarchas().filter(x => x.clave.includes(q));
+    const filas = hallados.slice(0, MAX_RESULTADOS).map(x => {
+      const b = filaLista(x.marcha, { detalle: x.estilo });
+      b.onclick = () => ir({ categoria: x.estilo, marcha: x.marcha });
+      return b;
+    });
+    const resumen = hallados.length
+      ? hallados.length + (hallados.length === 1 ? " marcha" : " marchas") + (hallados.length > MAX_RESULTADOS ? " (se muestran " + MAX_RESULTADOS + ")" : "")
+      : "No hay marchas que coincidan.";
+    resultados.replaceChildren(crear("p", resumen, "nota"), ...filas);
+  };
+  return buscar;
+}
+
+// ---------- Marchas de un estilo ----------
 function pintarMarchas(c, ruta, marchas) {
-  const buscar = crear("input");
-  buscar.placeholder = "Buscar marcha";
+  const buscar = campo("Buscar marcha");
   const lista = crear("div");
   const filtrar = () => {
     const q = normalizar(buscar.value);
     lista.replaceChildren(...marchas
       .filter(m => normalizar(m).includes(q))
       .map(m => {
-        const b = crear("button", "📁 " + m, "marcha");
+        const b = filaLista(m);
         b.onclick = () => ir({ categoria: ruta.categoria, marcha: m });
         return b;
       }));
@@ -78,17 +124,19 @@ async function pdfUrl(id) {
   return url;
 }
 
-async function abrir(archivo, descargar, enlace, marcha) {
+async function abrir(archivo, descargar, btn, marcha) {
   // La pestaña se abre al instante (antes de esperar al servidor) para que el móvil no la bloquee
   const ventana = descargar ? null : window.open("", "_blank");
-  const texto = enlace.textContent;
-  enlace.textContent = "Cargando…";
+  const txt = btn.querySelector(".txt");
+  const antes = txt.textContent;
+  txt.textContent = "Cargando…";
+  btn.disabled = true;
   try {
     const url = await pdfUrl(archivo.id);
     if (descargar) {
       const a = document.createElement("a");
       a.href = url;
-      a.download = (marcha ? marcha + " - " : "") + (S.admin && archivo.i ? archivo.i + " - " : "") + archivo.n;
+      a.download = (marcha ? marcha + " - " : "") + (archivo.i ? archivo.i + " - " : "") + archivo.n;
       document.body.append(a);
       a.click();
       a.remove();
@@ -98,18 +146,22 @@ async function abrir(archivo, descargar, enlace, marcha) {
     if (ventana) ventana.close();
     $("estado").textContent = e.message;
   } finally {
-    enlace.textContent = texto;
+    txt.textContent = antes;
+    btn.disabled = false;
   }
 }
 
-function fila(archivo, marcha) {
-  const d = crear("div", "", "fila");
-  const ver = crear("a", (S.admin && archivo.i ? archivo.i + " · " : "") + archivo.n);
-  ver.href = "#";
-  ver.onclick = ev => { ev.preventDefault(); abrir(archivo, false, ver, marcha); };
-  const bajar = crear("a", "Descarga", "descarga");
-  bajar.href = "#";
-  bajar.onclick = ev => { ev.preventDefault(); abrir(archivo, true, bajar, marcha); };
-  d.append(ver, bajar);
+/** Tarjeta de una partitura: instrumento, nombre del archivo y dos botones grandes (Abrir / Descargar). */
+function tarjetaPartitura(archivo, marcha) {
+  const d = crear("div", "", "partitura");
+  const info = crear("div", "", "info");
+  info.append(crear("strong", archivo.i || "Partitura"), crear("div", archivo.n, "nota"));
+  const botones = crear("div", "", "botones-p");
+  const ver = boton("Abrir", "accion gris", "archivo");
+  ver.onclick = () => abrir(archivo, false, ver, marcha);
+  const bajar = boton("Descargar", "accion", "descargar");
+  bajar.onclick = () => abrir(archivo, true, bajar, marcha);
+  botones.append(ver, bajar);
+  d.append(info, botones);
   return d;
 }

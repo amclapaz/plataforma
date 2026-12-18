@@ -1,5 +1,5 @@
 // Panel de administración: ficheros (lista por estilo y ficha de cada marcha). Solo admins.
-import { $, crear, normalizar, botonAtras } from "../util.js";
+import { $, crear, boton, campo, filaLista, esqueleto, normalizar, botonAtras } from "../util.js";
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 import { ir, pintar } from "../router.js";
@@ -17,7 +17,11 @@ export async function cargarFich(mio) {
 
 export async function pintarFicheros(c, mio) {
   c.append(botonAtras(), crear("h1", "Administración de ficheros"));
-  if (!(await cargarFich(mio))) return;
+  const esq = esqueleto(5);
+  c.append(esq);
+  const cargado = await cargarFich(mio);
+  esq.remove();
+  if (!cargado) return;
   const estilos = S.fich.estilos;
   if (!estilos.some(e => e.nombre === S.estiloSel)) S.estiloSel = estilos.length ? estilos[0].nombre : "";
   const sel = crear("select");
@@ -27,10 +31,10 @@ export async function pintarFicheros(c, mio) {
     sel.append(o);
   });
   sel.value = S.estiloSel;
-  const subir = crear("button", "⬆ Subir partituras", "accion");
+  sel.setAttribute("aria-label", "Estilo");
+  const subir = boton("Subir partituras", "accion", "subir");
   subir.onclick = () => ir({ panel: "subir", estilo: sel.value });
-  const buscar = crear("input");
-  buscar.placeholder = "Buscar marcha";
+  const buscar = campo("Buscar marcha");
   const lista = crear("div");
   const pintarLista = () => {
     S.estiloSel = sel.value;
@@ -38,7 +42,7 @@ export async function pintarFicheros(c, mio) {
     if (!est) return;
     const q = normalizar(buscar.value);
     lista.replaceChildren(...est.marchas.filter(m => normalizar(m.nombre).includes(q)).map(m => {
-      const b = crear("button", (m.visible ? "📁 " : "🚫 ") + m.nombre + (m.n ? "  (" + m.n + ")" : "  (vacía)"), "marcha" + (m.visible ? "" : " oculta"));
+      const b = filaLista(m.nombre, { icono: m.visible ? "carpeta" : "ojoOculto", cuenta: m.n ? m.n + " archivos" : "vacía", oculta: !m.visible });
       b.onclick = () => ir({ panel: "marcha", estilo: est.nombre, marcha: m.nombre });
       return b;
     }));
@@ -52,15 +56,18 @@ export async function pintarFicheros(c, mio) {
 export async function pintarMarchaAdmin(c, mio, ruta) {
   const { estilo, marcha } = ruta;
   c.append(botonAtras(), crear("h1", marcha), crear("p", estilo, "nota"));
-  $("estado").textContent = "Cargando…";
+  const esq = esqueleto(4);
+  c.append(esq);
   let datos;
   try {
     datos = await pedir({ accion: "archivosMarcha", estilo, marcha });
     if (!S.fich) S.fich = await pedir({ accion: "estructura" });
   } catch (e) {
+    esq.remove();
     if (mio === S.turno) $("estado").textContent = e.message;
     return;
   }
+  esq.remove();
   if (mio !== S.turno) return;
   $("estado").textContent = "";
 
@@ -78,7 +85,7 @@ export async function pintarMarchaAdmin(c, mio, ruta) {
     } catch (e) { $("estado").textContent = e.message; }
   };
 
-  if (!datos.visible) c.append(crear("p", "🚫 Oculta: los músicos no la ven.", "nota"));
+  if (!datos.visible) c.append(crear("p", "Oculta: los músicos no la ven.", "nota"));
   c.append(barraAcciones(estilo, marcha, datos, ruta, hacer));
   seccionMover(c, estilo, marcha, hacer);
 
@@ -89,9 +96,9 @@ export async function pintarMarchaAdmin(c, mio, ruta) {
 
 function barraAcciones(estilo, marcha, datos, ruta, hacer) {
   const barra = crear("div", "", "barra");
-  const nuevos = crear("button", "+ Añadir partituras", "accion");
+  const nuevos = boton("Añadir partituras", "accion", "subir");
   nuevos.onclick = () => ir({ panel: "subir", estilo, marcha });
-  const ocultar = crear("button", datos.visible ? "Ocultar" : "Mostrar", "accion gris");
+  const ocultar = boton(datos.visible ? "Ocultar" : "Mostrar", "accion gris", datos.visible ? "ojoOculto" : "carpeta");
   ocultar.onclick = () => hacer({ accion: "ocultarMarcha", estilo, marcha, visible: !datos.visible }, ruta, datos.visible ? "Marcha oculta." : "Marcha visible.");
   const renombrar = crear("button", "Renombrar", "accion gris");
   renombrar.onclick = () => {
@@ -99,7 +106,7 @@ function barraAcciones(estilo, marcha, datos, ruta, hacer) {
     if (nuevo === null || !nuevo.trim() || nuevo.trim() === marcha) return;
     hacer({ accion: "renombrarMarcha", estilo, marcha, nuevo: nuevo.trim() }, { panel: "marcha", estilo, marcha: nuevo.trim() }, "Renombrada.");
   };
-  const borrar = crear("button", "Eliminar marcha", "accion gris");
+  const borrar = crear("button", "Eliminar marcha", "accion peligro");
   borrar.onclick = () => {
     if (!confirm("¿Eliminar la marcha «" + marcha + "» con sus " + datos.archivos.length + " archivos?\nSe manda a la papelera de Drive (se puede recuperar desde allí).")) return;
     hacer({ accion: "eliminarMarcha", estilo, marcha }, "atras");
@@ -112,6 +119,7 @@ function seccionMover(c, estilo, marcha, hacer) {
   const otros = S.fich.estilos.filter(e => e.nombre !== estilo);
   if (!otros.length) return;
   const sel = crear("select");
+  sel.setAttribute("aria-label", "Estilo de destino");
   otros.forEach(e => { const o = crear("option", e.nombre); o.value = e.nombre; sel.append(o); });
   const mover = crear("button", "Mover a este estilo", "accion gris");
   mover.onclick = () => {
