@@ -10,7 +10,8 @@ const MAX_BYTES = 20 * 1024 * 1024;
 // Adivina el instrumento por el nombre del archivo (el usuario puede corregirlo)
 const ALIAS = { trp: "trompeta", tpt: "trompeta", trb: "trombon", cl: "clarinete", clar: "clarinete", fl: "flauta", flt: "flauta",
   bomb: "bombardino", bmb: "bombardino", perc: "percusion", caja: "percusion", bombo: "percusion", platos: "percusion", timbales: "percusion",
-  tba: "tuba", cor: "corneta", sax: "saxofon", fag: "fagot", fgl: "fliscorno", vl: "violin", vc: "violonchello" };
+  tba: "tuba", cor: "corneta", sax: "saxofon", saxo: "saxofon", fag: "fagot", fgl: "fliscorno", vl: "violin", vc: "violonchello", violonchelo: "violonchello",
+  flautin: "flauta", requinto: "clarinete" };
 
 export function adivinar(nombre, instrumentos) {
   const t = normalizar(nombre.replace(/\.pdf$/i, "")).replace(/[^a-z0-9]+/g, " ").trim();
