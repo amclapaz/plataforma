@@ -1,0 +1,32 @@
+/* Maquetación de pantallas: contenedor, rejilla de Inicio, inicio de sesión y animación de entrada. */
+@layer vistas {
+  .caja {
+    max-width: 56rem; margin: 0 auto;
+    padding: var(--e4) max(var(--e4), env(safe-area-inset-right)) var(--e8) max(var(--e4), env(safe-area-inset-left));
+  }
+
+  /* Móvil: 2 columnas. En pantallas más anchas, tantas como quepan */
+  .rejilla { display: grid; gap: var(--e3); grid-template-columns: repeat(2, 1fr); margin-top: var(--e3); }
+  @media (min-width: 700px) {
+    .rejilla { gap: var(--e4); grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); }
+  }
+
+  /* Inicio de sesión */
+  #login {
+    max-width: 26rem; margin: var(--e5) auto var(--e3); padding: var(--e5);
+    background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: var(--sombra);
+  }
+  #gbtn { display: flex; justify-content: center; min-height: var(--tap); }
+  .sep { display: flex; align-items: center; gap: var(--e3); margin: var(--e4) 0; color: var(--suave); font-size: .9rem; }
+  .sep::before, .sep::after { content: ""; flex: 1; height: 1px; background: var(--borde); }
+  .formclave .accion { width: 100%; margin: var(--e2) 0 0; }
+  #contenido > .formclave { max-width: 26rem; }
+
+  /* Entrada suave de cada pantalla */
+  #contenido > * { animation: entra .25s ease-out both; }
+  @keyframes entra { from { opacity: 0; transform: translateY(6px); } }
+
+  /* Si el navegador anima el cambio de pantalla por sí mismo (View Transitions), no se duplica la animación */
+  html.con-vt #contenido > * { animation: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+}
