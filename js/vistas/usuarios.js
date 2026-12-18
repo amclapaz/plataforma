@@ -1,11 +1,12 @@
 // Panel de administración: usuarios (solo admins).
-import { $, crear, boton, campo, normalizar, botonAtras } from "../util.js";
+import { $, crear, boton, campo, esqueleto, normalizar, botonAtras } from "../util.js";
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 
 export function pintarUsuarios(c, mio) {
   const zona = crear("div");
-  c.append(botonAtras("‹ Inicio"), crear("h1", "Administración de usuarios"), zona);
+  c.append(botonAtras("Inicio"), crear("h1", "Administración de usuarios"), zona);
+  zona.append(esqueleto(3)); // se sustituye al llegar la lista
   cargarUsuarios(zona, mio, { accion: "usuarios" });
 }
 

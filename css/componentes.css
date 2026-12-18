@@ -100,21 +100,29 @@
   }
   .marcha:hover { background: var(--superficie-2); }
   .marcha .icono { color: var(--enlace); }
-  .marcha .nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .marcha .nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; }
+  .marcha .sub { color: var(--suave); font-size: .8rem; }
   .marcha .cuenta { color: var(--suave); font-size: .85rem; white-space: nowrap; }
   .marcha .chevron { color: var(--suave); }
 
-  .fila, .usuario {
+  /* Marcador de carga con brillo */
+  .esq {
+    height: 3.25rem; margin-bottom: var(--e2); border-radius: var(--radio-s);
+    background: linear-gradient(90deg, var(--superficie-2) 25%, var(--borde) 50%, var(--superficie-2) 75%);
+    background-size: 200% 100%; animation: brillo 1.3s linear infinite;
+  }
+  @keyframes brillo { to { background-position: -200% 0; } }
+
+  .partitura, .usuario {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e3);
     padding: var(--e3); margin-bottom: var(--e2);
     background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-s);
   }
-  .fila a { flex: 1 1 12rem; display: inline-flex; align-items: center; min-height: var(--tap); color: var(--enlace); font-weight: 600; overflow-wrap: anywhere; }
-  .fila a.descarga {
-    flex: none; padding: 0 var(--e4); text-decoration: none;
-    background: var(--primario); color: var(--sobre-primario); border-radius: var(--radio-s);
-  }
-  .fila a.descarga:hover { background: var(--primario-hover); }
+  /* Partitura: instrumento y archivo arriba, dos botones grandes debajo (al alcance del pulgar) */
+  .partitura .info { flex: 1 1 100%; min-width: 0; }
+  .partitura .info strong { display: block; font-size: 1.05rem; }
+  .partitura .botones-p { display: flex; gap: var(--e2); flex: 1 1 100%; }
+  .partitura .botones-p .accion { flex: 1; margin: 0; }
   .usuario > div:first-child { flex: 1 1 14rem; min-width: 0; }
   .usuario .botones { display: flex; gap: var(--e2); flex-wrap: wrap; }
 

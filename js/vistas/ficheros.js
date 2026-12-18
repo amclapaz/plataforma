@@ -1,5 +1,5 @@
 // Panel de administración: ficheros (lista por estilo y ficha de cada marcha). Solo admins.
-import { $, crear, boton, campo, filaLista, normalizar, botonAtras } from "../util.js";
+import { $, crear, boton, campo, filaLista, esqueleto, normalizar, botonAtras } from "../util.js";
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 import { ir, pintar } from "../router.js";
@@ -17,7 +17,11 @@ export async function cargarFich(mio) {
 
 export async function pintarFicheros(c, mio) {
   c.append(botonAtras(), crear("h1", "Administración de ficheros"));
-  if (!(await cargarFich(mio))) return;
+  const esq = esqueleto(5);
+  c.append(esq);
+  const cargado = await cargarFich(mio);
+  esq.remove();
+  if (!cargado) return;
   const estilos = S.fich.estilos;
   if (!estilos.some(e => e.nombre === S.estiloSel)) S.estiloSel = estilos.length ? estilos[0].nombre : "";
   const sel = crear("select");
@@ -52,15 +56,18 @@ export async function pintarFicheros(c, mio) {
 export async function pintarMarchaAdmin(c, mio, ruta) {
   const { estilo, marcha } = ruta;
   c.append(botonAtras(), crear("h1", marcha), crear("p", estilo, "nota"));
-  $("estado").textContent = "Cargando…";
+  const esq = esqueleto(4);
+  c.append(esq);
   let datos;
   try {
     datos = await pedir({ accion: "archivosMarcha", estilo, marcha });
     if (!S.fich) S.fich = await pedir({ accion: "estructura" });
   } catch (e) {
+    esq.remove();
     if (mio === S.turno) $("estado").textContent = e.message;
     return;
   }
+  esq.remove();
   if (mio !== S.turno) return;
   $("estado").textContent = "";
 

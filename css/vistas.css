@@ -25,4 +25,8 @@
   /* Entrada suave de cada pantalla */
   #contenido > * { animation: entra .25s ease-out both; }
   @keyframes entra { from { opacity: 0; transform: translateY(6px); } }
+
+  /* Si el navegador anima el cambio de pantalla por sí mismo (View Transitions), no se duplica la animación */
+  html.con-vt #contenido > * { animation: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
 }
