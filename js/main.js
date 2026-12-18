@@ -9,15 +9,13 @@ import { pintarCatalogo } from "./vistas/catalogo.js";
 import { pintarUsuarios } from "./vistas/usuarios.js";
 import { pintarFicheros, pintarMarchaAdmin } from "./vistas/ficheros.js";
 import { pintarSubir } from "./vistas/subir.js";
-import { pintarDividir } from "./vistas/dividir.js";
 
 registrarVistas({
   catalogo: pintarCatalogo,
   usuarios: pintarUsuarios,
   ficheros: pintarFicheros,
   marcha: pintarMarchaAdmin,
-  subir: pintarSubir,
-  dividir: pintarDividir
+  subir: pintarSubir
 });
 iniciarRouter();
 $("cambiar").prepend(icono("llave"));
