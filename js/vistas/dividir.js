@@ -5,7 +5,7 @@ import { S } from "../estado.js";
 import { pedir } from "../api.js";
 import { refrescar } from "../sesion.js";
 import { cargarFich } from "./ficheros.js";
-import { cargarPdfjs, cargarPdfLib, textoSuperior, detectarInstrumento, agruparPartes, alternarCorte, nombreArchivo, cortarPdf, aBase64 } from "../pdf-partes.js";
+import { cargarPdfjs, cargarPdfLib, textoSuperior, detectarInstrumento, detectarTraducido, crearOcr, leerCabecera, agruparPartes, partesCadaN, alternarCorte, nombreArchivo, cortarPdf, aBase64 } from "../pdf-partes.js";
 
 const MAX_BYTES = 20 * 1024 * 1024; // límite del servidor por archivo
 const MAX_PAGINAS = 400;
@@ -44,6 +44,17 @@ export async function pintarDividir(c, mio, ruta) {
   subir.hidden = true;
   const acciones = crear("div", "", "barra");
   acciones.hidden = true;
+  const cadaN = campo("2", "Páginas por parte");
+  cadaN.type = "number"; cadaN.min = "1"; cadaN.value = "2"; cadaN.style.maxWidth = "5rem"; cadaN.style.margin = "0";
+  const btnN = boton("Cortar", "peque gris", "tijeras");
+  const filaN = crear("div", "", "barra fila-n");
+  filaN.append(crear("span", "Si los títulos no se leen bien: cortar cada", "nota"), cadaN, crear("span", "páginas", "nota"), btnN);
+  filaN.hidden = true;
+  btnN.onclick = () => {
+    if (!doc) return;
+    partes = partesCadaN(doc.numPages, Math.max(1, Math.floor(Number(cadaN.value)) || 1));
+    pintarPartes();
+  };
 
   // Estado de la herramienta (un solo PDF a la vez)
   let bytes = null, doc = null, partes = [], existentes = new Set(), lector = null;
@@ -138,9 +149,9 @@ export async function pintarDividir(c, mio, ruta) {
       if (p.incluir && p.instrumento && nombreArchivo(p.nombre, p.instrumento) && yaExiste(p)) {
         estado.textContent = reemplazar.checked ? "Ya existe: se reemplazará." : "Ya existe en el Drive: se saltará.";
         f.classList.add("existe");
-      } else if (!p.incluir) estado.textContent = "No se subirá.";
+      } else if (!p.incluir) estado.textContent = p.vacia ? "Página en blanco: no se sube." : "No se subirá.";
       else if (!p.instrumento) estado.textContent = "Elige el instrumento.";
-      else estado.textContent = "Nuevo.";
+      else estado.textContent = p.repetido ? "Nuevo. Ojo: nombre repetido (¿otra clave, Sol o Fa?). Revísalo." : "Nuevo.";
       p.celdaEstado = estado;
 
       const bajar = boton("Descargar", "peque gris", "descargar");
@@ -164,6 +175,7 @@ export async function pintarDividir(c, mio, ruta) {
     info.textContent = doc.numPages + " páginas · " + partes.length + " partes detectadas · " + aSubir.length + " para subir. Pulsa una miniatura para cortar o unir partes.";
     subir.hidden = !aSubir.length;
     acciones.hidden = false;
+    filaN.hidden = false;
   }
 
   // ---- Cargar y analizar el PDF ----
@@ -172,7 +184,7 @@ export async function pintarDividir(c, mio, ruta) {
     if (!file) return;
     cerrarDoc();
     rejilla.replaceChildren(); lista.replaceChildren();
-    subir.hidden = true; acciones.hidden = true;
+    subir.hidden = true; acciones.hidden = true; filaN.hidden = true;
     if (!/\.pdf$/i.test(file.name)) { info.textContent = "Elige un archivo PDF."; return; }
     info.textContent = "Leyendo el PDF…";
     try {
@@ -182,14 +194,10 @@ export async function pintarDividir(c, mio, ruta) {
       if (abierto.numPages > MAX_PAGINAS) { abierto.destroy(); throw new Error("El PDF tiene " + abierto.numPages + " páginas (máximo " + MAX_PAGINAS + ")."); }
       doc = abierto;
       lector = {};
-      const det = [];
-      for (let n = 1; n <= doc.numPages; n++) {
-        info.textContent = "Analizando página " + n + " de " + doc.numPages + "…";
-        det.push(detectarInstrumento(await textoSuperior(await doc.getPage(n)), S.fich.instrumentos));
-      }
+      const det = await detectarPaginas();
       if (!marchaIn.value.trim()) marchaIn.value = file.name.replace(/\.pdf$/i, "").replace(/[_]+/g, " ").trim();
       partes = agruparPartes(det);
-      if (!det.some(Boolean)) $("estado").textContent = "No he podido leer los títulos (¿PDF escaneado?). Pulsa las miniaturas para cortar y elige el instrumento de cada parte.";
+      if (!det.some(d => d && !d.vacia)) $("estado").textContent = "No he podido leer los títulos. Usa «cortar cada N páginas» o pulsa las miniaturas para cortar, y elige el instrumento de cada parte.";
       await cargarExistentes();
       pintarRejilla();
     } catch (e) {
@@ -198,6 +206,38 @@ export async function pintarDividir(c, mio, ruta) {
       $("estado").textContent = "No se pudo abrir el PDF: " + e.message;
     }
   };
+
+  /** Detecta el instrumento de cada página: por el texto del PDF o, si es un escaneo, leyendo la cabecera con OCR. */
+  async function detectarPaginas() {
+    const instrumentos = S.fich.instrumentos, total = doc.numPages, mi = lector;
+    const det = new Array(total).fill(null);
+    let letras = 0;
+    for (let n = 1; n <= Math.min(total, 6); n++) letras += (await textoSuperior(await doc.getPage(n))).length;
+    if (letras >= 20) { // PDF con texto
+      for (let n = 1; n <= total; n++) {
+        info.textContent = "Analizando página " + n + " de " + total + "…";
+        const t = await textoSuperior(await doc.getPage(n));
+        det[n - 1] = detectarTraducido(t, instrumentos) || detectarInstrumento(t, instrumentos);
+      }
+      return det;
+    }
+    // Escaneo: no hay texto, así que se lee la cabecera de cada página con OCR (3 a la vez)
+    info.textContent = "PDF escaneado: preparando el lector de texto (OCR)…";
+    const ocr = await crearOcr(3);
+    try {
+      let hechas = 0, ultima = 0;
+      const trabajador = async () => {
+        while (ultima < total && mi === lector) {
+          const n = ++ultima;
+          const { texto, vacia } = await leerCabecera(await doc.getPage(n), ocr);
+          det[n - 1] = vacia ? { vacia: true } : (detectarTraducido(texto, instrumentos) || detectarInstrumento(texto, instrumentos, { alias: false }));
+          info.textContent = "Leyendo las cabeceras (OCR): " + (++hechas) + " de " + total + "…";
+        }
+      };
+      await Promise.all([trabajador(), trabajador(), trabajador()]);
+    } finally { ocr.cerrar(); }
+    return det;
+  }
 
   function cerrarDoc() {
     lector = null;
@@ -259,7 +299,7 @@ export async function pintarDividir(c, mio, ruta) {
   c.append(
     crear("p", "Sube el PDF que trae todas las partes juntas. Se detecta el instrumento de cada página por su título y se corta en un PDF por instrumento, que va a Estilo › Marcha › Instrumento. Nada sale de tu navegador hasta que pulsas «Subir».", "nota"),
     crear("p", "Estilo", "nota"), selE, marchaIn, dl,
-    crear("p", "PDF general", "nota"), arch, info, rejilla, crear("h2", "Partes"), lista);
+    crear("p", "PDF general", "nota"), arch, info, filaN, rejilla, crear("h2", "Partes"), lista);
   acciones.append(reemplazarEt, subir);
   c.append(acciones);
   if (!existentes.size) cargarExistentes();
