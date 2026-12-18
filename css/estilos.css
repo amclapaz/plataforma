@@ -1,0 +1,41 @@
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;margin:0;background:#fff;color:#222}
+header{display:flex;gap:12px;align-items:center;padding:14px 16px;background:linear-gradient(90deg,#1b2a57,#403e73);color:#fff;font-weight:600;line-height:1.3}
+header img{width:60px;height:60px;object-fit:contain}
+.salir{margin-left:auto;background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:6px;padding:8px 12px;font-size:.9rem;cursor:pointer}
+.caja{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.6rem;margin:14px 0}
+h2{font-size:1.25rem;margin:14px 0 8px}
+.volver{background:#132857;color:#fff;border:0;border-radius:6px;padding:11px 16px;font-size:1rem;cursor:pointer}
+.rejilla{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.tarjeta{border:1px solid #ddd;border-radius:6px;overflow:hidden;background:#fff;padding:0;text-align:left;cursor:pointer}
+.tarjeta .foto{display:block;width:100%;aspect-ratio:16/10;background:#403e73}
+.tarjeta img{width:100%;height:100%;object-fit:cover;display:block}
+.tarjeta span.titulo{display:block;padding:12px;color:#244a9e;text-decoration:underline;font-weight:700}
+.marcha{display:flex;gap:8px;width:100%;background:none;border:0;border-bottom:1px solid #eee;padding:12px 2px;font-size:1.05rem;color:#244a9e;text-align:left;cursor:pointer}
+.fila{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #ddd;padding:12px 0}
+.fila a{color:#244a9e;overflow-wrap:anywhere}
+.fila a.descarga{background:#478144;color:#fff;text-decoration:none;border-radius:6px;padding:11px 16px}
+input{width:100%;padding:12px;font-size:1rem;border:1px solid #ccc;border-radius:6px;margin-bottom:8px}
+input[type=checkbox]{width:auto;padding:0;margin:0 8px 0 0}
+.accion{background:#478144;color:#fff;border:0;border-radius:6px;padding:11px 16px;font-size:1rem;cursor:pointer;margin:8px 8px 8px 0}
+.accion.gris{background:#777}
+.usuario{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #ddd;padding:12px 0}
+.usuario .botones{display:flex;gap:6px;flex-shrink:0}
+.nota{color:#666;font-size:.9rem;overflow-wrap:anywhere}
+.insignia{background:#403e73;color:#fff;border-radius:10px;padding:2px 8px;font-size:.75rem;margin-left:8px}
+.peque{background:#244a9e;color:#fff;border:0;border-radius:6px;padding:8px 12px;cursor:pointer}
+.peque.rojo{background:#a33}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}
+.check{display:flex;align-items:center}
+.sep{text-align:center;color:#666;margin:14px 0}
+.formclave{max-width:340px}
+.aviso{background:#fff7d6;border:1px solid #d9c46a;border-radius:6px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+.aviso code{font-size:1.15rem;font-weight:700;background:#fff;padding:2px 6px;border-radius:4px}
+select{width:100%;padding:12px;font-size:1rem;border:1px solid #ccc;border-radius:6px;margin-bottom:8px;background:#fff}
+.subida{display:grid;grid-template-columns:1fr minmax(120px,170px);gap:6px 10px;align-items:center;border-bottom:1px solid #ddd;padding:10px 0}
+.subida select{margin:0}
+.subida .nota{grid-column:1/-1}
+.oculta{opacity:.55}
+.barra{display:flex;flex-wrap:wrap;gap:4px}
+.cambiar{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:6px;padding:8px 12px;font-size:.9rem;cursor:pointer}
