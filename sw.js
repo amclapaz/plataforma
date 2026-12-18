@@ -4,14 +4,14 @@
 //  - Imágenes: copia guardada primero (cambian poco). Si cambias una imagen con el mismo nombre, sube VERSION.
 //  - Todo lo que no sea de este mismo origen (la API de Apps Script, la librería de Google) NO se toca.
 // Las partituras y el catálogo siguen necesitando conexión: se entregan con la sesión de cada persona.
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = "partituras-" + VERSION;
 
 const CARCASA = [
   "./", "index.html", "config.js", "manifest.webmanifest",
   "css/tokens.css", "css/base.css", "css/componentes.css", "css/vistas.css",
   "js/main.js", "js/util.js", "js/estado.js", "js/api.js", "js/router.js", "js/sesion.js", "js/tema.js", "js/iconos.js",
-  "js/vistas/catalogo.js", "js/vistas/usuarios.js", "js/vistas/ficheros.js", "js/vistas/subir.js",
+  "js/vistas/catalogo.js", "js/vistas/usuarios.js", "js/vistas/ficheros.js", "js/vistas/subir.js", "js/vistas/dividir.js", "js/pdf-partes.js",
   "img/escudo.webp"
 ];
 

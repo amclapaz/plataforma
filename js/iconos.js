@@ -10,6 +10,7 @@ const FORMAS = {
   usuarios: [["path", "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"], ["circle", 9, 7, 4], ["path", "M22 21v-2a4 4 0 0 0-3-3.9"], ["path", "M16 3.1a4 4 0 0 1 0 7.8"]],
   subir: [["path", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"], ["path", "m17 8-5-5-5 5"], ["path", "M12 3v12"]],
   descargar: [["path", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"], ["path", "m7 10 5 5 5-5"], ["path", "M12 15V3"]],
+  tijeras: [["circle", 6, 6, 3], ["circle", 6, 18, 3], ["path", "M20 4 8.12 15.88"], ["path", "M14.47 14.48 20 20"], ["path", "M8.12 8.12 12 12"]],
   archivo: [["path", "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"], ["path", "M14 2v4a2 2 0 0 0 2 2h4"]],
   izquierda: [["path", "m15 18-6-6 6-6"]],
   derecha: [["path", "m9 18 6-6-6-6"]]
