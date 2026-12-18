@@ -9,6 +9,7 @@
 body{font-family:system-ui,sans-serif;margin:0;background:#fff;color:#222}
 header{display:flex;gap:12px;align-items:center;padding:14px 16px;background:linear-gradient(90deg,#1b2a57,#403e73);color:#fff;font-weight:600;line-height:1.3}
 header img{width:60px;height:60px;object-fit:contain}
+.salir{margin-left:auto;background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:6px;padding:8px 12px;font-size:.9rem;cursor:pointer}
 .caja{max-width:900px;margin:0 auto;padding:16px}
 h1{font-size:1.6rem;margin:14px 0}
 h2{font-size:1.25rem;margin:14px 0 8px}
@@ -22,12 +23,6 @@ h2{font-size:1.25rem;margin:14px 0 8px}
 .fila{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #ddd;padding:12px 0}
 .fila a{color:#244a9e;overflow-wrap:anywhere}
 .fila a.descarga{background:#478144;color:#fff;text-decoration:none;border-radius:6px;padding:11px 16px}
-select{width:100%;padding:12px;font-size:1rem;border:1px solid #ccc;border-radius:6px;margin-bottom:8px;background:#fff}
-.subida{display:grid;grid-template-columns:1fr minmax(120px,170px);gap:6px 10px;align-items:center;border-bottom:1px solid #ddd;padding:10px 0}
-.subida select{margin:0}
-.subida .nota{grid-column:1/-1}
-.oculta{opacity:.55}
-.barra{display:flex;flex-wrap:wrap;gap:4px}
 input{width:100%;padding:12px;font-size:1rem;border:1px solid #ccc;border-radius:6px;margin-bottom:8px}
 input[type=checkbox]{width:auto;padding:0;margin:0 8px 0 0}
 .accion{background:#478144;color:#fff;border:0;border-radius:6px;padding:11px 16px;font-size:1rem;cursor:pointer;margin:8px 8px 8px 0}
@@ -40,24 +35,48 @@ input[type=checkbox]{width:auto;padding:0;margin:0 8px 0 0}
 .peque.rojo{background:#a33}
 .checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}
 .check{display:flex;align-items:center}
+.sep{text-align:center;color:#666;margin:14px 0}
+.formclave{max-width:340px}
+.aviso{background:#fff7d6;border:1px solid #d9c46a;border-radius:6px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+.aviso code{font-size:1.15rem;font-weight:700;background:#fff;padding:2px 6px;border-radius:4px}
+select{width:100%;padding:12px;font-size:1rem;border:1px solid #ccc;border-radius:6px;margin-bottom:8px;background:#fff}
+.subida{display:grid;grid-template-columns:1fr minmax(120px,170px);gap:6px 10px;align-items:center;border-bottom:1px solid #ddd;padding:10px 0}
+.subida select{margin:0}
+.subida .nota{grid-column:1/-1}
+.oculta{opacity:.55}
+.barra{display:flex;flex-wrap:wrap;gap:4px}
+.cambiar{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:6px;padding:8px 12px;font-size:.9rem;cursor:pointer}
 </style>
 </head>
 <body>
 <header>
   <img src="img/escudo.png" alt="" onerror="this.remove()">
   <div>Asociación Músico Cultural<br>Ntra. Sra. de la Paz<br>Marmolejo (Jaén)</div>
+  <button id="cambiar" class="cambiar" hidden style="margin-left:auto">Cambiar contraseña</button>
+  <button id="salir" class="salir" hidden style="margin-left:0">Cerrar sesión</button>
 </header>
 <div class="caja">
-  <div id="login"></div>
-  <p id="estado">Entra con tu cuenta de Gmail.</p>
+  <div id="login">
+    <div id="gbtn"></div>
+    <div class="sep">— o entra con usuario y contraseña —</div>
+    <form id="formclave" class="formclave">
+      <input id="usr" autocomplete="username" placeholder="Usuario (por ejemplo nombre.apellido)" autocapitalize="none">
+      <input id="pwd" type="password" autocomplete="current-password" placeholder="Contraseña">
+      <button class="accion" type="submit">Entrar</button>
+    </form>
+  </div>
+  <p id="estado">Entra con Google o con tu usuario y contraseña.</p>
   <main id="contenido"></main>
 </div>
 
 <script src="config.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let token = "", correo = "", admin = false, categorias = [], panel = null, fich = null, estiloSel = "";
-const cache = new Map();
+
+// Sesión: la emite nuestro servidor al entrar con Google y vive en sessionStorage,
+// así que sobrevive a recargar la página y se borra al cerrar la pestaña o pulsar "Cerrar sesión".
+const GUARDA = "partituras.sesion";
+let sesion = "", correo = "", admin = false, catalogo = [], panel = null, conClave = false, fich = null, estiloSel = "";
 
 function crear(tag, texto, clase) {
   const e = document.createElement(tag);
@@ -69,73 +88,198 @@ const normalizar = t => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowe
 // "Semana Santa" -> "semana-santa" (nombre de la foto en img/)
 const slug = t => normalizar(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-async function pedir(datos) {
+// ---------- Comunicación con el servidor ----------
+async function llamar(cuerpo) {
   // Sin cabeceras: así el navegador no hace preflight CORS, que Apps Script no admite
-  const r = await fetch(API_URL, { method: "POST", body: JSON.stringify({ token, ...datos }) });
+  const r = await fetch(API_URL, { method: "POST", body: JSON.stringify(cuerpo) });
   const json = await r.json();
-  if (json.caducada) { $("login").hidden = false; $("contenido").replaceChildren(); }
-  if (json.error) { const err = new Error(json.error); err.datos = json; throw err; }
+  if (json.caducada) { cerrarLocal(); mostrarLogin(); }
+  if (json.error) { const e = new Error(json.error); e.servidor = true; e.datos = json; throw e; }
   return json;
+}
+const pedir = datos => llamar({ sesion, ...datos });
+
+// ---------- Sesión ----------
+function guardar() {
+  try { sessionStorage.setItem(GUARDA, JSON.stringify({ sesion, correo, admin, catalogo, conClave })); }
+  catch (e) { try { sessionStorage.setItem(GUARDA, JSON.stringify({ sesion, correo, admin })); } catch (e2) {} }
+}
+function recuperar() {
+  try { const d = JSON.parse(sessionStorage.getItem(GUARDA) || "null"); if (d && d.sesion) return d; } catch (e) {}
+  return null;
+}
+function cerrarLocal() {
+  sesion = ""; correo = ""; admin = false; catalogo = []; panel = null; conClave = false; fich = null;
+  try { sessionStorage.removeItem(GUARDA); } catch (e) {}
+  pdfs.forEach(u => URL.revokeObjectURL(u));
+  pdfs.clear();
+  $("salir").hidden = true;
+  $("cambiar").hidden = true;
+  $("contenido").replaceChildren();
+  history.replaceState({}, "");
+}
+function salir() {
+  if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); // que no vuelva a entrar solo
+  cerrarLocal();
+  mostrarLogin(true);
+}
+$("salir").onclick = salir;
+$("cambiar").onclick = () => pantallaCambio(false);
+
+function iniciarSesion(json) {
+  sesion = json.sesion || sesion;
+  correo = json.correo;
+  admin = !!json.admin;
+  catalogo = json.catalogo;
+  conClave = !!json.clave;
+  guardar();
+  $("login").hidden = true;
+  $("salir").hidden = false;
+  $("cambiar").hidden = !conClave;
+  $("estado").textContent = "";
+  history.replaceState({}, "");
+  pintar({});
 }
 
 async function alEntrar(respuesta) {
-  token = respuesta.credential;
-  cache.clear();
-  $("estado").textContent = "Cargando…";
+  $("estado").textContent = "Entrando…";
   try {
-    const json = await pedir({});
-    correo = json.correo;
-    admin = !!json.admin;
-    categorias = json.carpetas;
-    $("login").hidden = true;
-    history.replaceState({}, "");
-    pintar({});
+    entrada(await llamar({ token: respuesta.credential }));
   } catch (e) {
     $("estado").textContent = e.message;
   }
 }
 
+// Respuesta de entrada: o catálogo, o "debes cambiar la contraseña"
+function entrada(json) {
+  if (json.cambiar) {
+    sesion = json.sesion; correo = json.correo;
+    $("login").hidden = true;
+    $("salir").hidden = false;
+    pantallaCambio(true);
+  } else iniciarSesion(json);
+}
+
+$("formclave").onsubmit = async ev => {
+  ev.preventDefault();
+  const usuario = $("usr").value.trim(), clave = $("pwd").value;
+  if (!usuario || !clave) { $("estado").textContent = "Escribe usuario y contraseña."; return; }
+  $("estado").textContent = "Entrando…";
+  try {
+    const json = await llamar({ usuario, clave });
+    $("pwd").value = "";
+    entrada(json);
+  } catch (e) {
+    $("pwd").value = "";
+    $("estado").textContent = e.message;
+  }
+};
+
+// Cambio de contraseña (obligatorio en el primer acceso o voluntario desde la cabecera)
+function pantallaCambio(obligatorio) {
+  turno++;
+  const c = $("contenido");
+  c.replaceChildren();
+  $("estado").textContent = "";
+  c.append(crear("h1", obligatorio ? "Elige tu contraseña" : "Cambiar contraseña"));
+  if (obligatorio) c.append(crear("p", "Es tu primer acceso (o te han restablecido la contraseña). Escribe la temporal y elige una nueva de al menos 8 caracteres."));
+  const f = crear("form", "", "formclave");
+  const campo = (ph, auto) => { const i = crear("input"); i.type = "password"; i.placeholder = ph; i.autocomplete = auto; f.append(i); return i; };
+  const actual = campo(obligatorio ? "Contraseña temporal" : "Contraseña actual", "current-password");
+  const nueva = campo("Nueva contraseña", "new-password");
+  const repite = campo("Repite la nueva contraseña", "new-password");
+  const ok = crear("button", "Guardar", "accion"); ok.type = "submit";
+  f.append(ok);
+  if (!obligatorio) { const no = crear("button", "Cancelar", "accion gris"); no.type = "button"; no.onclick = () => pintar(history.state || {}); f.append(no); }
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    if (nueva.value !== repite.value) { $("estado").textContent = "Las contraseñas nuevas no coinciden."; return; }
+    $("estado").textContent = "Guardando…";
+    try {
+      const r = await pedir({ accion: "cambiarClave", actual: actual.value, nueva: nueva.value });
+      sesion = r.sesion;
+      iniciarSesion(await pedir({}));
+      $("estado").textContent = "Contraseña cambiada.";
+    } catch (e) { $("estado").textContent = e.message; }
+  };
+  c.append(f);
+}
+
+// Refresca el catálogo en segundo plano (la pantalla que ya se ve no se toca)
+async function refrescar(pintarAlTerminar) {
+  try {
+    const json = await pedir({});
+    if (json.cambiar) { pantallaCambio(true); return; }
+    admin = !!json.admin;
+    correo = json.correo;
+    catalogo = json.catalogo;
+    conClave = !!json.clave;
+    $("cambiar").hidden = !conClave;
+    guardar();
+    if (pintarAlTerminar) { $("estado").textContent = ""; pintar(history.state || {}); }
+  } catch (e) {
+    if (e.servidor) { cerrarLocal(); mostrarLogin(); }
+    if (pintarAlTerminar || e.servidor) $("estado").textContent = e.message;
+  }
+}
+
+// ---------- Inicio de sesión con Google ----------
+let gsiListo = false, loginPreparado = false;
+function prepararLogin(sinAuto) {
+  if (!gsiListo) return;
+  if (!loginPreparado) {
+    loginPreparado = true;
+    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: alEntrar, auto_select: true });
+    google.accounts.id.renderButton($("gbtn"), { size: "large", text: "signin_with" });
+  }
+  if (!sinAuto) google.accounts.id.prompt();
+}
+function mostrarLogin(sinAuto) {
+  $("login").hidden = false;
+  $("estado").textContent = "Entra con Google o con tu usuario y contraseña.";
+  prepararLogin(sinAuto);
+}
+function iniciar() { // se llama al cargar la librería de Google
+  gsiListo = true;
+  if (!sesion) prepararLogin(false);
+}
+
+// ---------- Navegación (todo sale del catálogo ya cargado: sin esperas) ----------
 // El botón "atrás" del móvil vuelve a la pantalla anterior
 function ir(ruta) { history.pushState(ruta, ""); pintar(ruta); }
-window.onpopstate = e => { if (token) pintar(e.state || {}); };
+window.onpopstate = e => { if (sesion) pintar(e.state || {}); };
 
 let turno = 0;
-async function pintar(ruta) {
+function pintar(ruta) {
   const mio = ++turno;
   const c = $("contenido");
   c.replaceChildren();
   $("estado").textContent = "";
-  if (ruta.panel === "ficheros") return pintarFicheros(c, mio);
-  if (ruta.panel === "marcha") return pintarMarchaAdmin(c, mio, ruta);
-  if (ruta.panel === "subir") return pintarSubir(c, mio, ruta);
-  if (ruta.panel) return pintarPanel(c, mio);
-  if (!ruta.categoria) return pintarCategorias(c);
+  if (ruta.panel === "ficheros" && admin) return pintarFicheros(c, mio);
+  if (ruta.panel === "marcha" && admin) return pintarMarchaAdmin(c, mio, ruta);
+  if (ruta.panel === "subir" && admin) return pintarSubir(c, mio, ruta);
+  if (ruta.panel && admin) return pintarPanel(c, mio);
+  const estilo = ruta.categoria && catalogo.find(e => e.n === ruta.categoria);
+  if (!estilo) return pintarCategorias(c);
 
   const volver = crear("button", "‹ " + (ruta.marcha ? ruta.categoria : "Categorías"), "volver");
   volver.onclick = () => history.back();
   c.append(volver, crear("h1", ruta.marcha || ruta.categoria));
 
-  const clave = JSON.stringify([ruta.categoria, ruta.marcha]);
-  try {
-    let datos = cache.get(clave);
-    if (!datos) {
-      $("estado").textContent = "Cargando…";
-      datos = await pedir(ruta);
-      cache.set(clave, datos);
-    }
-    if (mio !== turno) return; // el usuario ya está en otra pantalla
-    $("estado").textContent = "";
-    if (datos.carpetas.length) pintarMarchas(c, ruta, datos.carpetas);
-    datos.archivos.forEach(a => c.append(fila(a, ruta.marcha)));
-    if (!datos.carpetas.length && !datos.archivos.length) $("estado").textContent = "Aún no hay partituras aquí.";
-  } catch (e) {
-    if (mio === turno) $("estado").textContent = e.message;
+  if (!ruta.marcha) {
+    if (estilo.m.length) pintarMarchas(c, ruta, estilo.m.map(m => m.n));
+    else $("estado").textContent = "Aún no hay partituras aquí.";
+    return;
   }
+  const marcha = estilo.m.find(m => m.n === ruta.marcha);
+  if (!marcha || !marcha.a.length) { $("estado").textContent = "Aún no hay partituras aquí."; return; }
+  marcha.a.forEach(a => c.append(fila(a, ruta.marcha)));
 }
 
 function pintarCategorias(c) {
   const rejilla = crear("div", "", "rejilla");
-  categorias.forEach(nombre => {
+  catalogo.forEach(e => {
+    const nombre = e.n;
     const b = crear("button", "", "tarjeta");
     const foto = crear("span", "", "foto");
     const img = crear("img");
@@ -155,6 +299,7 @@ function pintarCategorias(c) {
     f.onclick = () => ir({ panel: "ficheros" });
     c.append(b, f);
   }
+  if (!catalogo.length) $("estado").textContent = "Aún no hay partituras para tu instrumento.";
   c.append(rejilla);
 }
 
@@ -198,7 +343,7 @@ async function abrir(archivo, descargar, enlace, marcha) {
     if (descargar) {
       const a = document.createElement("a");
       a.href = url;
-      a.download = (marcha ? marcha + " - " : "") + (admin && archivo.instrumento ? archivo.instrumento + " - " : "") + archivo.nombre;
+      a.download = (marcha ? marcha + " - " : "") + (admin && archivo.i ? archivo.i + " - " : "") + archivo.n;
       document.body.append(a);
       a.click();
       a.remove();
@@ -214,7 +359,7 @@ async function abrir(archivo, descargar, enlace, marcha) {
 
 function fila(archivo, marcha) {
   const d = crear("div", "", "fila");
-  const ver = crear("a", (admin && archivo.instrumento ? archivo.instrumento + " · " : "") + archivo.nombre);
+  const ver = crear("a", (admin && archivo.i ? archivo.i + " · " : "") + archivo.n);
   ver.href = "#";
   ver.onclick = ev => { ev.preventDefault(); abrir(archivo, false, ver, marcha); };
   const bajar = crear("a", "Descarga", "descarga");
@@ -259,6 +404,19 @@ function listaUsuarios(zona, mio) {
       .map(u => tarjetaUsuario(u, zona, mio)));
   };
   buscar.oninput = pintarLista;
+  if (panel.claveTemporal) {
+    const av = crear("div", "", "aviso");
+    av.append(crear("strong", "Acceso preparado. Dáselo a la persona (no se vuelve a mostrar):"), document.createElement("br"),
+      document.createTextNode("Usuario: "), crear("code", panel.usuarioCreado), document.createElement("br"),
+      document.createTextNode("Contraseña temporal: "), crear("code", panel.claveTemporal), document.createElement("br"),
+      document.createTextNode("Tendrá que cambiarla al entrar."));
+    const cp = crear("button", "Copiar", "peque");
+    const texto = "Usuario: " + panel.usuarioCreado + "\nContraseña temporal: " + panel.claveTemporal;
+    cp.onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(texto).then(() => { cp.textContent = "Copiado"; }); };
+    av.append(document.createElement("br"), cp);
+    zona.append(av);
+    delete panel.claveTemporal; delete panel.usuarioCreado;
+  }
   zona.append(nuevo, buscar, crear("p", panel.usuarios.length + " usuarios", "nota"), lista);
   pintarLista();
 }
@@ -269,7 +427,7 @@ function tarjetaUsuario(u, zona, mio) {
   const titulo = crear("div");
   titulo.append(crear("strong", u.nombre || u.correo));
   if (u.admin) titulo.append(crear("span", "Admin", "insignia"));
-  info.append(titulo, crear("div", u.correo, "nota"), crear("div", u.instrumentos.join(", ") || "Sin instrumentos", "nota"));
+  info.append(titulo, crear("div", u.correo + (u.usuario ? " · usuario: " + u.usuario : ""), "nota"), crear("div", u.instrumentos.join(", ") || "Sin instrumentos", "nota"));
   const botones = crear("div", "", "botones");
   const ed = crear("button", "Editar", "peque");
   ed.onclick = () => formUsuario(zona, mio, u);
@@ -288,7 +446,7 @@ function formUsuario(zona, mio, u) {
   zona.append(crear("h2", u ? "Editar usuario" : "Añadir músico"));
   const correoIn = crear("input");
   correoIn.type = "email";
-  correoIn.placeholder = "Correo de Google (obligatorio)";
+  correoIn.placeholder = "Correo (Gmail, Hotmail…; obligatorio, identifica al músico)";
   correoIn.value = u ? u.correo : "";
   if (u) correoIn.readOnly = true;
   const nombreIn = crear("input");
@@ -314,8 +472,8 @@ function formUsuario(zona, mio, u) {
   adm.checked = !!(u && u.admin);
   lAdm.append(adm, document.createTextNode("Administrador (ve todas las partituras y gestiona usuarios)"));
 
-  const guardar = crear("button", "Guardar", "accion");
-  guardar.onclick = () => cargarUsuarios(zona, mio, {
+  const guardarBtn = crear("button", "Guardar", "accion");
+  guardarBtn.onclick = () => cargarUsuarios(zona, mio, {
     accion: "guardarUsuario",
     correo: correoIn.value.trim(),
     nombre: nombreIn.value.trim(),
@@ -325,7 +483,33 @@ function formUsuario(zona, mio, u) {
   const cancelar = crear("button", "Cancelar", "accion gris");
   cancelar.onclick = () => listaUsuarios(zona, mio);
 
-  zona.append(correoIn, nombreIn, crear("p", "Instrumentos", "nota"), rejilla, lAdm, guardar, cancelar);
+  // Acceso con usuario y contraseña (alternativa a Google)
+  const acceso = crear("div");
+  acceso.append(crear("p", "Acceso con usuario y contraseña (para quien no usa Google)", "nota"));
+  const usrIn = crear("input");
+  usrIn.placeholder = "Usuario, p. ej. nombre.apellido (vacío = solo Google)";
+  usrIn.autocapitalize = "none";
+  if (u && u.usuario) {
+    usrIn.value = u.usuario; usrIn.readOnly = true;
+    const rest = crear("button", "Restablecer contraseña", "peque");
+    rest.type = "button";
+    rest.onclick = () => { if (confirm("¿Generar una contraseña temporal nueva para " + u.usuario + "?")) cargarUsuarios(zona, mio, { accion: "restablecerClave", correo: u.correo }); };
+    const quitar = crear("button", "Quitar acceso", "peque rojo");
+    quitar.type = "button";
+    quitar.style.marginLeft = "6px";
+    quitar.onclick = () => { if (confirm("¿Quitar el acceso con contraseña? Solo podrá entrar con Google.")) cargarUsuarios(zona, mio, { accion: "quitarAcceso", correo: u.correo }, "Acceso quitado."); };
+    acceso.append(usrIn, rest, quitar);
+  } else acceso.append(usrIn);
+  guardarBtn.onclick = () => cargarUsuarios(zona, mio, {
+    accion: "guardarUsuario",
+    correo: correoIn.value.trim(),
+    nombre: nombreIn.value.trim(),
+    instrumentos: casillas.filter(cb => cb.checked).map(cb => cb.value),
+    admin: adm.checked,
+    usuario: usrIn.readOnly ? "" : usrIn.value.trim()
+  }, "Guardado.");
+
+  zona.append(correoIn, nombreIn, crear("p", "Instrumentos", "nota"), rejilla, lAdm, acceso, guardarBtn, cancelar);
 }
 
 // ---------- Panel de administración: ficheros ----------
@@ -388,13 +572,13 @@ async function pintarMarchaAdmin(c, mio, ruta) {
   if (mio !== turno) return;
   $("estado").textContent = "";
 
-  // Hace la acción y vuelve a pintar la pantalla (con la ruta nueva si cambia el nombre o el estilo)
+  // Hace la acción, actualiza el catálogo en segundo plano y vuelve a pintar (con la ruta nueva si cambia el nombre o el estilo)
   const hacer = async (peticion, rutaNueva, mensaje) => {
     $("estado").textContent = "Guardando…";
     try {
       await pedir(peticion);
-      cache.clear();
       fich = null;
+      refrescar(false);
       if (rutaNueva === "atras") { history.back(); return; }
       history.replaceState(rutaNueva, "");
       await pintar(rutaNueva);
@@ -547,7 +731,7 @@ async function pintarSubir(c, mio, ruta) {
         fallos++;
       }
     }
-    cache.clear();
+    refrescar(false); // el catálogo del propio admin se actualiza en segundo plano
     try { fich = await pedir({ accion: "estructura" }); llenar(); } catch (e) { /* se recarga al volver */ }
     subir.disabled = false;
     $("estado").textContent = ok + " subidos" + (fallos ? " y " + fallos + " con error (revisa la lista)" : ".");
@@ -556,11 +740,26 @@ async function pintarSubir(c, mio, ruta) {
   c.append(crear("p", "Estilo", "nota"), selE, marchaIn, dl, crear("p", "PDF (puedes elegir varios). Se adivina el instrumento por el nombre; corrígelo si hace falta.", "nota"), arch, tabla, subir);
 }
 
-function iniciar() {
-  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: alEntrar, auto_select: true });
-  google.accounts.id.renderButton($("login"), { size: "large", text: "signin_with" });
-  google.accounts.id.prompt();
-}
+// ---------- Arranque ----------
+(function arrancar() {
+  const previo = recuperar();
+  if (!previo) return; // sin sesión: iniciar() mostrará el botón de Google cuando cargue su librería
+  sesion = previo.sesion;
+  correo = previo.correo;
+  admin = !!previo.admin;
+  catalogo = previo.catalogo || [];
+  conClave = !!previo.conClave;
+  $("login").hidden = true;
+  $("salir").hidden = false;
+  $("cambiar").hidden = !conClave;
+  if (catalogo.length) {
+    pintar(history.state || {}); // se ve al instante
+    refrescar(false);            // y se actualiza en segundo plano
+  } else {
+    $("estado").textContent = "Cargando…";
+    refrescar(true);
+  }
+})();
 </script>
 <script src="https://accounts.google.com/gsi/client" async onload="iniciar()"></script>
 </body>
