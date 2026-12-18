@@ -142,4 +142,32 @@
     .subida { grid-template-columns: 1fr minmax(10rem, 14rem); align-items: center; }
     .subida .nota { grid-column: 1 / -1; }
   }
+
+  /* ---------- Dividir un PDF general ---------- */
+  .rejilla-pag { display: grid; gap: var(--e2); grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); margin: var(--e3) 0; }
+  .pag {
+    padding: 0; overflow: hidden; cursor: pointer; font: inherit; color: var(--texto); text-align: center;
+    background: var(--superficie); border: 3px solid var(--borde); border-radius: var(--radio-s);
+  }
+  .pag canvas { display: block; width: 100%; height: auto; min-height: 5rem; }
+  .pag .num { display: block; padding: 2px; font-size: .8rem; background: var(--superficie-2); }
+  .pag.g0 { border-color: var(--primario); }
+  .pag.g1 { border-color: var(--amarillo); }
+  .pag.inicio .num { background: var(--primario); color: var(--sobre-primario); font-weight: 700; }
+  .pag.fuera { opacity: .45; }
+  .parte {
+    display: grid; grid-template-columns: 1fr; gap: var(--e2); padding: var(--e3); margin-bottom: var(--e2);
+    background: var(--superficie); border: 1px solid var(--borde); border-left-width: 6px; border-radius: var(--radio-s);
+  }
+  .parte.g0 { border-left-color: var(--primario); }
+  .parte.g1 { border-left-color: var(--amarillo); }
+  .parte.fuera { opacity: .6; }
+  .parte.existe { background: var(--aviso-fondo); }
+  .parte select, .parte input:not([type="checkbox"]) { margin: 0; }
+  .parte .cab { display: flex; align-items: center; gap: var(--e2); }
+  .parte .estado-parte { margin: 0; }
+  .casilla { display: flex; align-items: center; gap: var(--e2); margin: var(--e3) 0; }
+  @media (min-width: 700px) {
+    .parte { grid-template-columns: 9rem minmax(9rem, 12rem) 1fr; align-items: center; }
+  }
 }
