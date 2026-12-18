@@ -1,0 +1,115 @@
+// Vista de los músicos: estilos, marchas y partituras. Todo sale del catálogo ya cargado (sin esperas).
+import { $, crear, normalizar, slug, botonAtras } from "../util.js";
+import { S } from "../estado.js";
+import { pedir } from "../api.js";
+import { ir } from "../router.js";
+
+export function pintarCatalogo(c, mio, ruta) {
+  const estilo = ruta.categoria && S.catalogo.find(e => e.n === ruta.categoria);
+  if (!estilo) return pintarCategorias(c);
+
+  c.append(botonAtras("‹ " + (ruta.marcha ? ruta.categoria : "Categorías")), crear("h1", ruta.marcha || ruta.categoria));
+
+  if (!ruta.marcha) {
+    if (estilo.m.length) pintarMarchas(c, ruta, estilo.m.map(m => m.n));
+    else $("estado").textContent = "Aún no hay partituras aquí.";
+    return;
+  }
+  const marcha = estilo.m.find(m => m.n === ruta.marcha);
+  if (!marcha || !marcha.a.length) { $("estado").textContent = "Aún no hay partituras aquí."; return; }
+  marcha.a.forEach(a => c.append(fila(a, ruta.marcha)));
+}
+
+function pintarCategorias(c) {
+  const rejilla = crear("div", "", "rejilla");
+  S.catalogo.forEach(e => {
+    const nombre = e.n;
+    const b = crear("button", "", "tarjeta");
+    const foto = crear("span", "", "foto");
+    const img = crear("img");
+    img.alt = "";
+    img.onerror = () => img.remove();
+    img.src = "img/" + slug(nombre) + ".jpg";
+    foto.append(img);
+    b.append(foto, crear("span", nombre, "titulo"));
+    b.onclick = () => ir({ categoria: nombre });
+    rejilla.append(b);
+  });
+  c.append(crear("h1", "Inicio"));
+  if (S.admin) {
+    const usuarios = crear("button", "⚙ Administrar usuarios", "accion");
+    usuarios.onclick = () => ir({ panel: "usuarios" });
+    const ficheros = crear("button", "📁 Administrar ficheros", "accion");
+    ficheros.onclick = () => ir({ panel: "ficheros" });
+    c.append(usuarios, ficheros);
+  }
+  if (!S.catalogo.length) $("estado").textContent = "Aún no hay partituras para tu instrumento.";
+  c.append(rejilla);
+}
+
+function pintarMarchas(c, ruta, marchas) {
+  const buscar = crear("input");
+  buscar.placeholder = "Buscar marcha";
+  const lista = crear("div");
+  const filtrar = () => {
+    const q = normalizar(buscar.value);
+    lista.replaceChildren(...marchas
+      .filter(m => normalizar(m).includes(q))
+      .map(m => {
+        const b = crear("button", "📁 " + m, "marcha");
+        b.onclick = () => ir({ categoria: ruta.categoria, marcha: m });
+        return b;
+      }));
+  };
+  buscar.oninput = filtrar;
+  c.append(buscar, lista);
+  filtrar();
+}
+
+// ---------- Ver y descargar PDF (el servidor comprueba que sea de tu instrumento) ----------
+export const pdfs = new Map();
+
+async function pdfUrl(id) {
+  if (pdfs.has(id)) return pdfs.get(id);
+  const json = await pedir({ archivo: id });
+  const bytes = Uint8Array.from(atob(json.base64), c => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  pdfs.set(id, url);
+  return url;
+}
+
+async function abrir(archivo, descargar, enlace, marcha) {
+  // La pestaña se abre al instante (antes de esperar al servidor) para que el móvil no la bloquee
+  const ventana = descargar ? null : window.open("", "_blank");
+  const texto = enlace.textContent;
+  enlace.textContent = "Cargando…";
+  try {
+    const url = await pdfUrl(archivo.id);
+    if (descargar) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = (marcha ? marcha + " - " : "") + (S.admin && archivo.i ? archivo.i + " - " : "") + archivo.n;
+      document.body.append(a);
+      a.click();
+      a.remove();
+    } else if (ventana) ventana.location.href = url;
+    else window.open(url, "_blank");
+  } catch (e) {
+    if (ventana) ventana.close();
+    $("estado").textContent = e.message;
+  } finally {
+    enlace.textContent = texto;
+  }
+}
+
+function fila(archivo, marcha) {
+  const d = crear("div", "", "fila");
+  const ver = crear("a", (S.admin && archivo.i ? archivo.i + " · " : "") + archivo.n);
+  ver.href = "#";
+  ver.onclick = ev => { ev.preventDefault(); abrir(archivo, false, ver, marcha); };
+  const bajar = crear("a", "Descarga", "descarga");
+  bajar.href = "#";
+  bajar.onclick = ev => { ev.preventDefault(); abrir(archivo, true, bajar, marcha); };
+  d.append(ver, bajar);
+  return d;
+}
