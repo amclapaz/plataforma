@@ -2,6 +2,9 @@
 // Estructura: util/estado/api (base) · router · sesion · vistas/* (una por pantalla).
 import { iniciarRouter, registrarVistas } from "./router.js";
 import { iniciarSesionModulo, googleListo } from "./sesion.js";
+import { iniciarTema } from "./tema.js";
+import { icono } from "./iconos.js";
+import { $ } from "./util.js";
 import { pintarCatalogo } from "./vistas/catalogo.js";
 import { pintarUsuarios } from "./vistas/usuarios.js";
 import { pintarFicheros, pintarMarchaAdmin } from "./vistas/ficheros.js";
@@ -15,6 +18,9 @@ registrarVistas({
   subir: pintarSubir
 });
 iniciarRouter();
+$("cambiar").prepend(icono("llave"));
+$("salir").prepend(icono("salir"));
+iniciarTema();
 iniciarSesionModulo();
 
 // La librería de Google se carga al final, cuando ya está todo listo para su callback

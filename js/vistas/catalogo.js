@@ -1,5 +1,5 @@
 // Vista de los músicos: estilos, marchas y partituras. Todo sale del catálogo ya cargado (sin esperas).
-import { $, crear, normalizar, slug, botonAtras } from "../util.js";
+import { $, crear, boton, campo, filaLista, normalizar, slug, botonAtras } from "../util.js";
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 import { ir } from "../router.js";
@@ -28,8 +28,10 @@ function pintarCategorias(c) {
     const foto = crear("span", "", "foto");
     const img = crear("img");
     img.alt = "";
-    img.onerror = () => img.remove();
-    img.src = "img/" + slug(nombre) + ".jpg";
+    img.loading = "lazy";
+    // Foto ligera en WebP; si no existe, la .jpg original; si tampoco, queda el fondo azul
+    img.onerror = () => { img.onerror = () => img.remove(); img.src = "img/" + slug(nombre) + ".jpg"; };
+    img.src = "img/" + slug(nombre) + ".webp";
     foto.append(img);
     b.append(foto, crear("span", nombre, "titulo"));
     b.onclick = () => ir({ categoria: nombre });
@@ -37,9 +39,9 @@ function pintarCategorias(c) {
   });
   c.append(crear("h1", "Inicio"));
   if (S.admin) {
-    const usuarios = crear("button", "⚙ Administrar usuarios", "accion");
+    const usuarios = boton("Administrar usuarios", "accion gris", "usuarios");
     usuarios.onclick = () => ir({ panel: "usuarios" });
-    const ficheros = crear("button", "📁 Administrar ficheros", "accion");
+    const ficheros = boton("Administrar ficheros", "accion gris", "carpeta");
     ficheros.onclick = () => ir({ panel: "ficheros" });
     c.append(usuarios, ficheros);
   }
@@ -48,15 +50,14 @@ function pintarCategorias(c) {
 }
 
 function pintarMarchas(c, ruta, marchas) {
-  const buscar = crear("input");
-  buscar.placeholder = "Buscar marcha";
+  const buscar = campo("Buscar marcha");
   const lista = crear("div");
   const filtrar = () => {
     const q = normalizar(buscar.value);
     lista.replaceChildren(...marchas
       .filter(m => normalizar(m).includes(q))
       .map(m => {
-        const b = crear("button", "📁 " + m, "marcha");
+        const b = filaLista(m);
         b.onclick = () => ir({ categoria: ruta.categoria, marcha: m });
         return b;
       }));

@@ -1,5 +1,5 @@
 // Panel de administración: subir partituras (varios PDF a la vez). Solo admins.
-import { $, crear, normalizar, botonAtras } from "../util.js";
+import { $, crear, boton, campo, normalizar, botonAtras } from "../util.js";
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 import { refrescar } from "../sesion.js";
@@ -38,11 +38,11 @@ export async function pintarSubir(c, mio, ruta) {
   if (!S.fich && !(await cargarFich(mio))) return;
 
   const selE = crear("select");
+  selE.setAttribute("aria-label", "Estilo");
   S.fich.estilos.forEach(e => { const o = crear("option", e.nombre); o.value = e.nombre; selE.append(o); });
   selE.value = S.fich.estilos.some(e => e.nombre === ruta.estilo) ? ruta.estilo : (S.estiloSel || selE.value);
 
-  const marchaIn = crear("input");
-  marchaIn.placeholder = "Nombre de la marcha (elige una existente o escribe una nueva)";
+  const marchaIn = campo("Nombre de la marcha (elige una existente o escribe una nueva)", "Nombre de la marcha");
   marchaIn.value = ruta.marcha || "";
   marchaIn.setAttribute("list", "lista-marchas");
   const dl = crear("datalist");
@@ -58,6 +58,7 @@ export async function pintarSubir(c, mio, ruta) {
   arch.type = "file";
   arch.accept = "application/pdf,.pdf";
   arch.multiple = true;
+  arch.setAttribute("aria-label", "Archivos PDF");
   const tabla = crear("div");
   const filas = [];
   arch.onchange = () => {
@@ -66,7 +67,7 @@ export async function pintarSubir(c, mio, ruta) {
     [...arch.files].forEach(file => filas.push(filaSubida(tabla, file)));
   };
 
-  const subir = crear("button", "Subir", "accion");
+  const subir = boton("Subir", "accion", "subir");
   subir.onclick = async () => {
     const estilo = selE.value, marcha = marchaIn.value.trim();
     if (!marcha) { $("estado").textContent = "Escribe el nombre de la marcha."; return; }
@@ -95,6 +96,7 @@ function filaSubida(tabla, file) {
   const vacio = crear("option", "— instrumento —");
   vacio.value = "";
   sel.append(vacio);
+  sel.setAttribute("aria-label", "Instrumento de " + file.name);
   S.fich.instrumentos.forEach(i => { const o = crear("option", i); o.value = i; sel.append(o); });
   sel.value = adivinar(file.name, S.fich.instrumentos);
   const estado = crear("div", "", "nota");

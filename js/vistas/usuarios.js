@@ -1,5 +1,5 @@
 // Panel de administración: usuarios (solo admins).
-import { $, crear, normalizar, botonAtras } from "../util.js";
+import { $, crear, boton, campo, normalizar, botonAtras } from "../util.js";
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 
@@ -24,10 +24,9 @@ async function cargarUsuarios(zona, mio, datos, aviso) {
 function listaUsuarios(zona, mio) {
   const panel = S.panel;
   zona.replaceChildren();
-  const nuevo = crear("button", "+ Añadir músico", "accion");
+  const nuevo = boton("Añadir músico", "accion", "usuarios");
   nuevo.onclick = () => formUsuario(zona, mio, null);
-  const buscar = crear("input");
-  buscar.placeholder = "Buscar por nombre, correo o instrumento";
+  const buscar = campo("Buscar por nombre, correo o instrumento");
   const lista = crear("div");
   const pintarLista = () => {
     const q = normalizar(buscar.value);
@@ -80,13 +79,11 @@ function tarjetaUsuario(u, zona, mio) {
 function formUsuario(zona, mio, u) {
   zona.replaceChildren();
   zona.append(crear("h2", u ? "Editar usuario" : "Añadir músico"));
-  const correoIn = crear("input");
+  const correoIn = campo("Correo (Gmail, Hotmail…; obligatorio, identifica al músico)", "Correo");
   correoIn.type = "email";
-  correoIn.placeholder = "Correo (Gmail, Hotmail…; obligatorio, identifica al músico)";
   correoIn.value = u ? u.correo : "";
   if (u) correoIn.readOnly = true;
-  const nombreIn = crear("input");
-  nombreIn.placeholder = "Nombre";
+  const nombreIn = campo("Nombre");
   nombreIn.value = u ? u.nombre : "";
 
   const marcados = new Set(u ? u.instrumentos.map(normalizar) : []);
@@ -115,8 +112,7 @@ function formUsuario(zona, mio, u) {
   // Acceso con usuario y contraseña (alternativa a Google)
   const acceso = crear("div");
   acceso.append(crear("p", "Acceso con usuario y contraseña (para quien no usa Google)", "nota"));
-  const usrIn = crear("input");
-  usrIn.placeholder = "Usuario, p. ej. nombre.apellido (vacío = solo Google)";
+  const usrIn = campo("Usuario, p. ej. nombre.apellido (vacío = solo Google)", "Nombre de usuario");
   usrIn.autocapitalize = "none";
   if (u && u.usuario) {
     usrIn.value = u.usuario; usrIn.readOnly = true;
