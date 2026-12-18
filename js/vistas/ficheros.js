@@ -34,8 +34,6 @@ export async function pintarFicheros(c, mio) {
   sel.setAttribute("aria-label", "Estilo");
   const subir = boton("Subir partituras", "accion", "subir");
   subir.onclick = () => ir({ panel: "subir", estilo: sel.value });
-  const dividir = boton("Dividir un PDF general", "accion gris", "tijeras");
-  dividir.onclick = () => ir({ panel: "dividir", estilo: sel.value });
   const buscar = campo("Buscar marcha");
   const lista = crear("div");
   const pintarLista = () => {
@@ -51,7 +49,7 @@ export async function pintarFicheros(c, mio) {
   };
   sel.onchange = pintarLista;
   buscar.oninput = pintarLista;
-  c.append(subir, dividir, sel, buscar, lista);
+  c.append(subir, sel, buscar, lista);
   pintarLista();
 }
 
@@ -100,8 +98,6 @@ function barraAcciones(estilo, marcha, datos, ruta, hacer) {
   const barra = crear("div", "", "barra");
   const nuevos = boton("Añadir partituras", "accion", "subir");
   nuevos.onclick = () => ir({ panel: "subir", estilo, marcha });
-  const dividir = boton("Dividir PDF", "accion gris", "tijeras");
-  dividir.onclick = () => ir({ panel: "dividir", estilo, marcha });
   const ocultar = boton(datos.visible ? "Ocultar" : "Mostrar", "accion gris", datos.visible ? "ojoOculto" : "carpeta");
   ocultar.onclick = () => hacer({ accion: "ocultarMarcha", estilo, marcha, visible: !datos.visible }, ruta, datos.visible ? "Marcha oculta." : "Marcha visible.");
   const renombrar = crear("button", "Renombrar", "accion gris");
@@ -115,7 +111,7 @@ function barraAcciones(estilo, marcha, datos, ruta, hacer) {
     if (!confirm("¿Eliminar la marcha «" + marcha + "» con sus " + datos.archivos.length + " archivos?\nSe manda a la papelera de Drive (se puede recuperar desde allí).")) return;
     hacer({ accion: "eliminarMarcha", estilo, marcha }, "atras");
   };
-  barra.append(nuevos, dividir, ocultar, renombrar, borrar);
+  barra.append(nuevos, ocultar, renombrar, borrar);
   return barra;
 }
 
