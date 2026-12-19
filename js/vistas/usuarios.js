@@ -1,5 +1,5 @@
 // Panel de administración: usuarios (solo admins).
-import { $, crear, boton, campo, esqueleto, normalizar, botonAtras } from "../util.js";
+import { $, estado, crear, boton, campo, esqueleto, normalizar, botonAtras  } from "../util.js";
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 
@@ -11,14 +11,14 @@ export function pintarUsuarios(c, mio) {
 }
 
 async function cargarUsuarios(zona, mio, datos, aviso) {
-  $("estado").textContent = "Cargando…";
+  estado("Cargando…", "cargando");
   try {
     S.panel = await pedir(datos);
     if (mio !== S.turno) return;
-    $("estado").textContent = aviso || "";
+    estado(aviso || "", "ok");
     listaUsuarios(zona, mio);
   } catch (e) {
-    if (mio === S.turno) $("estado").textContent = e.message; // la pantalla actual se queda como estaba
+    if (mio === S.turno) estado(e.message, "error"); // la pantalla actual se queda como estaba
   }
 }
 
@@ -43,7 +43,7 @@ function listaUsuarios(zona, mio) {
 
 // La contraseña temporal se muestra una sola vez
 function avisoClave(panel) {
-  const av = crear("div", "", "aviso");
+  const av = crear("div", "", "msg aviso");
   av.append(crear("strong", "Acceso preparado. Dáselo a la persona (no se vuelve a mostrar):"), document.createElement("br"),
     document.createTextNode("Usuario: "), crear("code", panel.usuarioCreado), document.createElement("br"),
     document.createTextNode("Contraseña temporal: "), crear("code", panel.claveTemporal), document.createElement("br"),
@@ -80,7 +80,7 @@ function tarjetaUsuario(u, zona, mio) {
 function formUsuario(zona, mio, u) {
   zona.replaceChildren();
   zona.append(crear("h2", u ? "Editar usuario" : "Añadir músico"));
-  const correoIn = campo("Correo (Gmail, Hotmail…; obligatorio, identifica al músico)", "Correo");
+  const correoIn = campo("Correo (solo Gmail)", "Correo");
   correoIn.type = "email";
   correoIn.value = u ? u.correo : "";
   if (u) correoIn.readOnly = true;

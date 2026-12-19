@@ -1,5 +1,5 @@
 // Panel de administración: subir partituras (varios PDF a la vez). Solo admins.
-import { $, crear, boton, campo, normalizar, botonAtras } from "../util.js";
+import { $, estado, mensaje, crear, boton, campo, normalizar, botonAtras  } from "../util.js";
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 import { refrescar } from "../sesion.js";
@@ -71,9 +71,9 @@ export async function pintarSubir(c, mio, ruta) {
   const subir = boton("Subir", "accion", "subir");
   subir.onclick = async () => {
     const estilo = selE.value, marcha = marchaIn.value.trim();
-    if (!marcha) { $("estado").textContent = "Escribe el nombre de la marcha."; return; }
-    if (!filas.length) { $("estado").textContent = "Elige los PDF."; return; }
-    if (filas.some(r => !r.hecho && !r.sel.value)) { $("estado").textContent = "Elige el instrumento de cada archivo."; return; }
+    if (!marcha) { estado("Escribe el nombre de la marcha.", "error"); return; }
+    if (!filas.length) { estado("Elige los PDF.", "error"); return; }
+    if (filas.some(r => !r.hecho && !r.sel.value)) { estado("Elige el instrumento de cada archivo.", "error"); return; }
     subir.disabled = true;
     let ok = 0, fallos = 0;
     for (const r of filas) {
@@ -83,11 +83,11 @@ export async function pintarSubir(c, mio, ruta) {
     refrescar(false); // el catálogo del propio admin se actualiza en segundo plano
     try { S.fich = await pedir({ accion: "estructura" }); llenar(); } catch (e) { /* se recarga al volver */ }
     subir.disabled = false;
-    $("estado").textContent = ok + " subidos" + (fallos ? " y " + fallos + " con error (revisa la lista)" : ".");
+    estado(ok + " subidos" + (fallos ? " y " + fallos + " con error (revisa la lista)" : "."), fallos ? "error" : "ok");
   };
 
   c.append(crear("p", "Estilo", "nota"), selE, marchaIn, dl,
-    crear("p", "PDF (puedes elegir varios). Se adivina el instrumento por el nombre; corrígelo si hace falta.", "nota"), arch, tabla, subir);
+    crear("p", "PDF (se pueden elegir varios).", "nota"), arch, tabla, subir);
 }
 
 /** Pinta la fila de un archivo elegido, con su selector de instrumento. */
@@ -100,15 +100,15 @@ function filaSubida(tabla, file) {
   sel.setAttribute("aria-label", "Instrumento de " + file.name);
   S.fich.instrumentos.forEach(i => { const o = crear("option", i); o.value = i; sel.append(o); });
   sel.value = adivinar(file.name, S.fich.instrumentos);
-  const estado = crear("div", "", "nota");
-  d.append(crear("span", file.name), sel, estado);
+  const fila = crear("div");
+  d.append(crear("span", file.name), sel, fila);
   tabla.append(d);
-  return { file, sel, estado, hecho: false };
+  return { file, sel, estado: fila, hecho: false };
 }
 
 /** Sube un archivo. Devuelve true si se subió. Si ya existe, pregunta si se reemplaza. */
 async function subirFila(r, estilo, marcha) {
-  r.estado.textContent = "Subiendo…";
+  mensaje(r.estado, "Subiendo…", "cargando");
   try {
     if (r.file.size > MAX_BYTES) throw new Error("Pesa más de 20 MB.");
     const peticion = { accion: "subirArchivo", estilo, marcha, instrumento: r.sel.value, nombre: r.file.name, base64: await leerBase64(r.file) };
@@ -119,10 +119,10 @@ async function subirFila(r, estilo, marcha) {
     }
     r.hecho = true;
     r.sel.disabled = true;
-    r.estado.textContent = "✓ Subido";
+    mensaje(r.estado, "Subido", "ok");
     return true;
   } catch (e) {
-    r.estado.textContent = "✗ " + e.message;
+    mensaje(r.estado, e.message, "error");
     return false;
   }
 }

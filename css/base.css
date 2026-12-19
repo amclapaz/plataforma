@@ -32,7 +32,7 @@
 
   .nota { color: var(--suave); font-size: .9rem; overflow-wrap: anywhere; }
 
-  #estado { margin: var(--e3) 0; color: var(--suave); }
+  #estado { margin: var(--e3) 0; }
   #estado:empty { display: none; }
 
   @media (prefers-reduced-motion: reduce) {

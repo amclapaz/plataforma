@@ -1,5 +1,5 @@
 // Vista de los músicos: estilos, marchas y partituras. Todo sale del catálogo ya cargado (sin esperas).
-import { $, crear, boton, campo, filaLista, normalizar, slug, botonAtras } from "../util.js";
+import { $, estado, crear, boton, campo, filaLista, normalizar, slug, botonAtras  } from "../util.js";
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 import { ir } from "../router.js";
@@ -12,11 +12,11 @@ export function pintarCatalogo(c, mio, ruta) {
 
   if (!ruta.marcha) {
     if (estilo.m.length) pintarMarchas(c, ruta, estilo.m.map(m => m.n));
-    else $("estado").textContent = "Aún no hay partituras aquí.";
+    else estado("Aún no hay partituras aquí.");
     return;
   }
   const marcha = estilo.m.find(m => m.n === ruta.marcha);
-  if (!marcha || !marcha.a.length) { $("estado").textContent = "Aún no hay partituras aquí."; return; }
+  if (!marcha || !marcha.a.length) { estado("Aún no hay partituras aquí."); return; }
   marcha.a.forEach(a => c.append(tarjetaPartitura(a, ruta.marcha)));
 }
 
@@ -34,7 +34,7 @@ function pintarCategorias(c) {
     ficheros.onclick = () => ir({ panel: "ficheros" });
     c.append(usuarios, ficheros);
   }
-  if (!S.catalogo.length) $("estado").textContent = "Aún no hay partituras para tu instrumento.";
+  if (!S.catalogo.length) estado("Aún no hay partituras para tu instrumento.");
   c.append(resultados, rejilla);
 }
 
@@ -144,7 +144,7 @@ async function abrir(archivo, descargar, btn, marcha) {
     else window.open(url, "_blank");
   } catch (e) {
     if (ventana) ventana.close();
-    $("estado").textContent = e.message;
+    estado(e.message, "error");
   } finally {
     txt.textContent = antes;
     btn.disabled = false;

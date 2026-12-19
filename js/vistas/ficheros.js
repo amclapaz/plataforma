@@ -1,5 +1,5 @@
 // Panel de administración: ficheros (lista por estilo y ficha de cada marcha). Solo admins.
-import { $, crear, boton, campo, filaLista, esqueleto, normalizar, botonAtras } from "../util.js";
+import { $, estado, crear, boton, campo, filaLista, esqueleto, normalizar, botonAtras  } from "../util.js";
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 import { ir, pintar } from "../router.js";
@@ -7,11 +7,11 @@ import { refrescar } from "../sesion.js";
 
 /** Carga la estructura (estilos, marchas, instrumentos) del servidor. Devuelve false si falla o si ya no se ve la pantalla. */
 export async function cargarFich(mio) {
-  $("estado").textContent = "Cargando…";
+  estado("Cargando…", "cargando");
   try { S.fich = await pedir({ accion: "estructura" }); }
-  catch (e) { if (mio === S.turno) $("estado").textContent = e.message; return false; }
+  catch (e) { if (mio === S.turno) estado(e.message, "error"); return false; }
   if (mio !== S.turno) return false;
-  $("estado").textContent = "";
+  estado();
   return true;
 }
 
@@ -64,16 +64,16 @@ export async function pintarMarchaAdmin(c, mio, ruta) {
     if (!S.fich) S.fich = await pedir({ accion: "estructura" });
   } catch (e) {
     esq.remove();
-    if (mio === S.turno) $("estado").textContent = e.message;
+    if (mio === S.turno) estado(e.message, "error");
     return;
   }
   esq.remove();
   if (mio !== S.turno) return;
-  $("estado").textContent = "";
+  estado();
 
   // Hace la acción, actualiza el catálogo en segundo plano y vuelve a pintar (con la ruta nueva si cambia el nombre o el estilo)
   const hacer = async (peticion, rutaNueva, mensaje) => {
-    $("estado").textContent = "Guardando…";
+    estado("Guardando…", "cargando");
     try {
       await pedir(peticion);
       S.fich = null;
@@ -81,8 +81,8 @@ export async function pintarMarchaAdmin(c, mio, ruta) {
       if (rutaNueva === "atras") { history.back(); return; }
       history.replaceState(rutaNueva, "");
       await pintar(rutaNueva);
-      if (!$("estado").textContent) $("estado").textContent = mensaje;
-    } catch (e) { $("estado").textContent = e.message; }
+      if (!$("estado").textContent) estado(mensaje, "ok");
+    } catch (e) { estado(e.message, "error"); }
   };
 
   if (!datos.visible) c.append(crear("p", "Oculta: los músicos no la ven.", "nota"));

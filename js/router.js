@@ -1,7 +1,7 @@
 // Navegación: el estado de cada pantalla vive en history.state, así que "atrás" del móvil funciona.
 // Las pantallas se registran desde main.js (así este módulo no depende de ninguna vista).
 // Si el navegador lo permite (View Transitions API), el cambio de pantalla se anima con un fundido suave.
-import { $ } from "./util.js";
+import { $, estado } from "./util.js";
 import { S } from "./estado.js";
 
 const vistas = {};
@@ -17,7 +17,7 @@ function conTransiciones() {
 function dibujar(ruta, mio) {
   const c = $("contenido");
   c.replaceChildren();
-  $("estado").textContent = "";
+  estado();
   if (ruta.panel && S.admin) return (vistas[ruta.panel] || vistas.usuarios)(c, mio, ruta);
   return vistas.catalogo(c, mio, ruta);
 }
