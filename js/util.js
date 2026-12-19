@@ -3,6 +3,14 @@ import { icono } from "./iconos.js";
 
 export const $ = id => document.getElementById(id);
 
+/** Pone un mensaje con el diseño único (.msg). tipo: "cargando" | "ok" | "error" | "info" (por defecto) | "aviso"; sin texto lo vacía. */
+export function mensaje(el, texto = "", tipo = "info") {
+  el.textContent = texto;
+  el.className = texto ? "msg " + tipo : "";
+}
+/** Mensaje de la barra de estado de la pantalla. */
+export const estado = (texto = "", tipo = "info") => mensaje($("estado"), texto, tipo);
+
 export function crear(tag, texto, clase) {
   const e = document.createElement(tag);
   if (texto) e.textContent = texto;

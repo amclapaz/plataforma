@@ -1,7 +1,7 @@
 // Sesión: entrada con Google o con usuario y contraseña, cambio de contraseña, refresco y arranque.
 // La sesión la emite nuestro servidor y vive en sessionStorage: sobrevive a recargar la página
 // y se borra al cerrar la pestaña o pulsar "Cerrar sesión".
-import { $, crear } from "./util.js";
+import { $, estado, crear  } from "./util.js";
 import { S } from "./estado.js";
 import { llamar, pedir, ganchos } from "./api.js";
 import { pintar } from "./router.js";
@@ -49,7 +49,7 @@ function iniciarSesion(json) {
   $("login").hidden = true;
   $("salir").hidden = false;
   $("cambiar").hidden = !S.conClave;
-  $("estado").textContent = "";
+  estado();
   history.replaceState({}, "");
   pintar({});
 }
@@ -65,23 +65,23 @@ function entrada(json) {
 }
 
 async function alEntrarConGoogle(respuesta) {
-  $("estado").textContent = "Entrando…";
+  estado("Entrando…", "cargando");
   try { entrada(await llamar({ token: respuesta.credential })); }
-  catch (e) { $("estado").textContent = e.message; }
+  catch (e) { estado(e.message, "error"); }
 }
 
 async function alEntrarConClave(ev) {
   ev.preventDefault();
   const usuario = $("usr").value.trim(), clave = $("pwd").value;
-  if (!usuario || !clave) { $("estado").textContent = "Escribe usuario y contraseña."; return; }
-  $("estado").textContent = "Entrando…";
+  if (!usuario || !clave) { estado("Escribe usuario y contraseña.", "error"); return; }
+  estado("Entrando…", "cargando");
   try {
     const json = await llamar({ usuario, clave });
     $("pwd").value = "";
     entrada(json);
   } catch (e) {
     $("pwd").value = "";
-    $("estado").textContent = e.message;
+    estado(e.message, "error");
   }
 }
 
@@ -90,7 +90,7 @@ function pantallaCambio(obligatorio) {
   S.turno++;
   const c = $("contenido");
   c.replaceChildren();
-  $("estado").textContent = "";
+  estado();
   c.append(crear("h1", obligatorio ? "Elige tu contraseña" : "Cambiar contraseña"));
   if (obligatorio) c.append(crear("p", "Es tu primer acceso (o te han restablecido la contraseña). Escribe la temporal y elige una nueva de al menos 8 caracteres."));
   const f = crear("form", "", "formclave");
@@ -103,14 +103,14 @@ function pantallaCambio(obligatorio) {
   if (!obligatorio) { const no = crear("button", "Cancelar", "accion gris"); no.type = "button"; no.onclick = () => pintar(history.state || {}); f.append(no); }
   f.onsubmit = async ev => {
     ev.preventDefault();
-    if (nueva.value !== repite.value) { $("estado").textContent = "Las contraseñas nuevas no coinciden."; return; }
-    $("estado").textContent = "Guardando…";
+    if (nueva.value !== repite.value) { estado("Las contraseñas nuevas no coinciden.", "error"); return; }
+    estado("Guardando…", "cargando");
     try {
       const r = await pedir({ accion: "cambiarClave", actual: actual.value, nueva: nueva.value });
       S.sesion = r.sesion;
       iniciarSesion(await pedir({}));
-      $("estado").textContent = "Contraseña cambiada.";
-    } catch (e) { $("estado").textContent = e.message; }
+      estado("Contraseña cambiada.", "ok");
+    } catch (e) { estado(e.message, "error"); }
   };
   c.append(f);
 }
@@ -126,10 +126,10 @@ export async function refrescar(pintarAlTerminar) {
     S.conClave = !!json.clave;
     $("cambiar").hidden = !S.conClave;
     guardar();
-    if (pintarAlTerminar) { $("estado").textContent = ""; pintar(history.state || {}); }
+    if (pintarAlTerminar) { estado(); pintar(history.state || {}); }
   } catch (e) {
     if (e.servidor) { cerrarLocal(); mostrarLogin(); }
-    if (pintarAlTerminar || e.servidor) $("estado").textContent = e.message;
+    if (pintarAlTerminar || e.servidor) estado(e.message, "error");
   }
 }
 
@@ -148,7 +148,7 @@ function prepararLogin(sinAuto) {
 
 function mostrarLogin(sinAuto) {
   $("login").hidden = false;
-  $("estado").textContent = "Entra con Google o con tu usuario y contraseña.";
+  estado("Entra con Google o con tu usuario y contraseña.");
   prepararLogin(sinAuto);
 }
 
@@ -179,7 +179,7 @@ export function iniciarSesionModulo() {
     pintar(history.state || {}); // se ve al instante
     refrescar(false);            // y se actualiza en segundo plano
   } else {
-    $("estado").textContent = "Cargando…";
+    estado("Cargando…", "cargando");
     refrescar(true);
   }
 }

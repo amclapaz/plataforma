@@ -29,6 +29,12 @@
     --foco: #1a6ed8;
     --aviso-fondo: #fff8cc;
     --aviso-borde: #d9c400;
+    --ok-fondo: #e6f4ea;
+    --ok-borde: #8fc9a0;
+    --ok-texto: #1b5e30;
+    --error-fondo: #fdeceb;
+    --error-borde: #e8a39e;
+    --error-texto: #8c1d18;
     --sombra: 0 1px 2px rgb(7 41 79 / .08), 0 4px 14px rgb(7 41 79 / .08);
 
     /* Forma y espacio */
@@ -58,6 +64,12 @@
       --foco: #f9e306;
       --aviso-fondo: #3a3510;
       --aviso-borde: #8a7d12;
+      --ok-fondo: #12301e;
+      --ok-borde: #2f7a49;
+      --ok-texto: #8fe0aa;
+      --error-fondo: #3d1816;
+      --error-borde: #8a2f29;
+      --error-texto: #ffb4ab;
       --sombra: 0 1px 2px rgb(0 0 0 / .4), 0 4px 14px rgb(0 0 0 / .3);
     }
   }
@@ -79,6 +91,12 @@
     --foco: #f9e306;
     --aviso-fondo: #3a3510;
     --aviso-borde: #8a7d12;
+    --ok-fondo: #12301e;
+    --ok-borde: #2f7a49;
+    --ok-texto: #8fe0aa;
+    --error-fondo: #3d1816;
+    --error-borde: #8a2f29;
+    --error-texto: #ffb4ab;
     --sombra: 0 1px 2px rgb(0 0 0 / .4), 0 4px 14px rgb(0 0 0 / .3);
   }
 }

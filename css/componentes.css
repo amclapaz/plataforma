@@ -131,8 +131,30 @@
 
   /* ---------- Etiquetas y avisos ---------- */
   .insignia { margin-left: var(--e2); padding: 2px var(--e2); border-radius: 999px; font-size: .75rem; font-weight: 700; background: var(--amarillo); color: var(--azul-900); }
-  .aviso { margin: var(--e3) 0; padding: var(--e3); overflow-wrap: anywhere; background: var(--aviso-fondo); border: 1px solid var(--aviso-borde); border-radius: var(--radio-s); }
-  .aviso code { padding: 2px 6px; font-size: 1.1rem; font-weight: 700; background: var(--superficie); border-radius: 4px; }
+  /* ---------- Mensajes (un solo diseño: .msg + tono) ----------
+     Tonos: cargando (rueda), ok, error, info y aviso (amarillo, para datos que no se repiten). Los pone util.js (estado/mensaje). */
+  .msg {
+    --m-fondo: var(--superficie-2); --m-borde: var(--borde); --m-color: var(--texto); --m-icono: "i";
+    margin: var(--e3) 0; padding: var(--e2) var(--e3); overflow-wrap: anywhere; line-height: 1.4;
+    color: var(--m-color); background: var(--m-fondo); border: 1px solid var(--m-borde); border-radius: var(--radio-s);
+  }
+  .msg::before {
+    content: var(--m-icono); display: inline-block; width: 1.3em; height: 1.3em; margin-right: var(--e2);
+    border-radius: 50%; vertical-align: -.2em; text-align: center; font-size: .8rem; font-weight: 800; line-height: 1.3em;
+    color: var(--m-fondo); background: var(--m-color);
+  }
+  .msg.ok { --m-fondo: var(--ok-fondo); --m-borde: var(--ok-borde); --m-color: var(--ok-texto); --m-icono: "✓"; }
+  .msg.error { --m-fondo: var(--error-fondo); --m-borde: var(--error-borde); --m-color: var(--error-texto); --m-icono: "!"; }
+  .msg.aviso { --m-fondo: var(--aviso-fondo); --m-borde: var(--aviso-borde); --m-color: var(--texto); --m-icono: "!"; }
+  .msg.cargando { --m-color: var(--primario); font-weight: 600; animation: entra .2s ease-out; }
+  .msg.cargando::before {
+    content: ""; background: none; box-sizing: border-box;
+    border: 2px solid var(--borde); border-top-color: var(--primario); animation: gira .8s linear infinite;
+  }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  .msg code { padding: 2px 6px; font-size: 1.1rem; font-weight: 700; background: var(--superficie); border-radius: 4px; }
+  /* Dentro de una fila (subida de archivos): más compacto */
+  .subida .msg { margin: 0; padding: var(--e1) var(--e2); font-size: .9rem; }
 
   /* ---------- Subida de archivos ---------- */
   .subida { display: grid; grid-template-columns: 1fr; gap: var(--e2); padding: var(--e3); margin-bottom: var(--e2); background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-s); }
@@ -140,7 +162,7 @@
   .subida span { overflow-wrap: anywhere; font-weight: 600; }
   @media (min-width: 600px) {
     .subida { grid-template-columns: 1fr minmax(10rem, 14rem); align-items: center; }
-    .subida .nota { grid-column: 1 / -1; }
+    .subida .msg { grid-column: 1 / -1; }
   }
 
 }
