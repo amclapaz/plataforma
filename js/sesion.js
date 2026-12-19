@@ -141,7 +141,7 @@ function prepararLogin(sinAuto) {
   if (!loginPreparado) {
     loginPreparado = true;
     google.accounts.id.initialize({ client_id: CLIENT_ID, callback: alEntrarConGoogle, auto_select: true });
-    google.accounts.id.renderButton($("gbtn"), { size: "large", text: "signin_with" });
+    google.accounts.id.renderButton($("gbtn"), { size: "large", text: "signin_with", width: Math.min(320, Math.max(200, $("gbtn").clientWidth || 280)) });
   }
   if (!sinAuto) google.accounts.id.prompt();
 }

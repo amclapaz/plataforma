@@ -15,7 +15,7 @@ export async function llamar(cuerpo) {
   let json;
   try { json = await r.json(); }
   catch (e) { throw new Error("El servidor no ha respondido como se esperaba. Inténtalo de nuevo en un momento."); }
-  if (json.caducada) ganchos.alCaducar();
+  if (json.caducada && cuerpo.sesion) ganchos.alCaducar(); // al entrar (sin sesión) el error se muestra tal cual, no se vuelve a pintar el login
   if (json.error) { const e = new Error(json.error); e.servidor = true; e.datos = json; throw e; }
   return json;
 }
