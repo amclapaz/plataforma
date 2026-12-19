@@ -16,7 +16,8 @@
     max-width: 26rem; margin: var(--e5) auto var(--e3); padding: var(--e5);
     background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: var(--sombra);
   }
-  #gbtn { display: flex; justify-content: center; min-height: var(--tap); }
+  /* color-scheme claro: si no, en tema oscuro el iframe de Google se pinta con fondo blanco y recortado */
+  #gbtn { display: flex; justify-content: center; min-height: var(--tap); color-scheme: light; }
   .sep { display: flex; align-items: center; gap: var(--e3); margin: var(--e4) 0; color: var(--suave); font-size: .9rem; }
   .sep::before, .sep::after { content: ""; flex: 1; height: 1px; background: var(--borde); }
   .formclave .accion { width: 100%; margin: var(--e2) 0 0; }
