@@ -38,5 +38,8 @@ export function pintar(ruta) {
 }
 
 export function iniciarRouter() {
-  window.onpopstate = e => { if (S.sesion) pintar(e.state || {}); };
+  window.onpopstate = e => {
+    if (document.documentElement.dataset.visor) return; // el visor de PDF se cierra solo con «atrás»
+    if (S.sesion) pintar(e.state || {});
+  };
 }

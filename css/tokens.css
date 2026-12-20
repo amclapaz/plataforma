@@ -17,6 +17,7 @@
     --fondo: #f4f7fb;
     --superficie: #ffffff;
     --superficie-2: #eaf0f8;
+    --hoja-pdf: #ffffff; /* el papel de una partitura es blanco también en tema oscuro */
     --texto: #14213a;
     --suave: #556074;
     --borde: #d5deea;

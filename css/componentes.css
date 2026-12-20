@@ -165,4 +165,13 @@
     .subida .msg { grid-column: 1 / -1; }
   }
 
+  /* ---------- Visor de PDF (web instalada como aplicación) ---------- */
+  body.con-visor { overflow: hidden; }
+  .visor { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--fondo); }
+  .visor-cab { display: flex; align-items: center; gap: var(--e2); padding: var(--e2) var(--e3); background: var(--superficie); border-bottom: 1px solid var(--borde); }
+  .visor-titulo { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .visor-cab button { margin: 0; }
+  .visor-cuerpo { flex: 1; overflow: auto; padding: var(--e2); display: flex; flex-direction: column; align-items: center; gap: var(--e2); background: var(--superficie-2); }
+  .visor-hoja { background: var(--hoja-pdf); box-shadow: var(--sombra); flex: none; }
+  .visor-hoja canvas { display: block; }
 }

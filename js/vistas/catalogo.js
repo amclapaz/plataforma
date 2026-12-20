@@ -3,6 +3,7 @@ import { $, estado, crear, boton, campo, filaLista, normalizar, slug, botonAtras
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 import { ir } from "../router.js";
+import { abrirVisor, esAppInstalada } from "../visor.js";
 
 export function pintarCatalogo(c, mio, ruta) {
   const estilo = ruta.categoria && S.catalogo.find(e => e.n === ruta.categoria);
@@ -124,23 +125,29 @@ async function pdfUrl(id) {
   return url;
 }
 
+function guardar(url, archivo, marcha) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = (marcha ? marcha + " - " : "") + (archivo.i ? archivo.i + " - " : "") + archivo.n;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
 async function abrir(archivo, descargar, btn, marcha) {
+  // Con la web instalada como aplicación no hay visor de PDF del navegador: se usa el visor propio
+  const enApp = !descargar && esAppInstalada();
   // La pestaña se abre al instante (antes de esperar al servidor) para que el móvil no la bloquee
-  const ventana = descargar ? null : window.open("", "_blank");
+  const ventana = descargar || enApp ? null : window.open("", "_blank");
   const txt = btn.querySelector(".txt");
   const antes = txt.textContent;
   txt.textContent = "Cargando…";
   btn.disabled = true;
   try {
     const url = await pdfUrl(archivo.id);
-    if (descargar) {
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = (marcha ? marcha + " - " : "") + (archivo.i ? archivo.i + " - " : "") + archivo.n;
-      document.body.append(a);
-      a.click();
-      a.remove();
-    } else if (ventana) ventana.location.href = url;
+    if (descargar) guardar(url, archivo, marcha);
+    else if (enApp) abrirVisor(url, (archivo.i ? archivo.i + " · " : "") + archivo.n, () => guardar(url, archivo, marcha));
+    else if (ventana) ventana.location.href = url;
     else window.open(url, "_blank");
   } catch (e) {
     if (ventana) ventana.close();
