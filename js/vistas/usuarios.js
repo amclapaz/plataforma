@@ -80,10 +80,9 @@ function tarjetaUsuario(u, zona, mio) {
 function formUsuario(zona, mio, u) {
   zona.replaceChildren();
   zona.append(crear("h2", u ? "Editar usuario" : "Añadir músico"));
-  const correoIn = campo("Correo (solo Gmail)", "Correo");
+  const correoIn = campo("Correo (el que usa para entrar con Google)", "Correo");
   correoIn.type = "email";
   correoIn.value = u ? u.correo : "";
-  if (u) correoIn.readOnly = true;
   const nombreIn = campo("Nombre");
   nombreIn.value = u ? u.nombre : "";
 
@@ -130,11 +129,13 @@ function formUsuario(zona, mio, u) {
   guardarBtn.onclick = () => cargarUsuarios(zona, mio, {
     accion: "guardarUsuario",
     correo: correoIn.value.trim(),
+    correoAnterior: u ? u.correo : "",
     nombre: nombreIn.value.trim(),
     instrumentos: casillas.filter(cb => cb.checked).map(cb => cb.value),
     admin: adm.checked,
     usuario: usrIn.readOnly ? "" : usrIn.value.trim()
   }, "Guardado.");
 
+  if (u) zona.append(crear("p", "Si cambias el correo, la persona deberá entrar con el nuevo. Se conservan sus instrumentos, si es admin y su acceso con contraseña.", "nota"));
   zona.append(correoIn, nombreIn, crear("p", "Instrumentos", "nota"), rejilla, lAdm, acceso, guardarBtn, cancelar);
 }
