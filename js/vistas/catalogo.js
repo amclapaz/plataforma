@@ -3,6 +3,7 @@ import { $, estado, crear, boton, campo, filaLista, normalizar, slug, botonAtras
 import { S } from "../estado.js";
 import { pedir } from "../api.js";
 import { ir } from "../router.js";
+import { icono } from "../iconos.js";
 import { abrirVisor, esAppInstalada } from "../visor.js";
 
 export function pintarCatalogo(c, mio, ruta) {
@@ -28,6 +29,7 @@ function pintarCategorias(c) {
   const resultados = crear("div");
   resultados.hidden = true;
   if (S.catalogo.length) c.append(buscadorGlobal(rejilla, resultados));
+  c.append(enlaceAsistencia());
   if (S.admin) {
     const usuarios = boton("Administrar usuarios", "accion gris", "usuarios");
     usuarios.onclick = () => ir({ panel: "usuarios" });
@@ -37,6 +39,15 @@ function pintarCategorias(c) {
   }
   if (!S.catalogo.length) estado("Aún no hay partituras para tu instrumento.");
   c.append(resultados, rejilla);
+}
+
+// Enlace al módulo de asistencia a actos (otra web, con su propia sesión)
+const URL_ASISTENCIA = "https://amclapaz.github.io/asistencia/";
+function enlaceAsistencia() {
+  const a = crear("a", "", "accion gris");
+  a.href = URL_ASISTENCIA;
+  a.append(icono("calendario"), crear("span", "Asistencia a actos", "txt"));
+  return a;
 }
 
 function tarjetasEstilos() {
