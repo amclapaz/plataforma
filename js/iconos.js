@@ -11,6 +11,7 @@ const FORMAS = {
   subir: [["path", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"], ["path", "m17 8-5-5-5 5"], ["path", "M12 3v12"]],
   descargar: [["path", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"], ["path", "m7 10 5 5 5-5"], ["path", "M12 15V3"]],
   archivo: [["path", "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"], ["path", "M14 2v4a2 2 0 0 0 2 2h4"]],
+  calendario: [["path", "M8 2v4M16 2v4"], ["path", "M3 10h18"], ["path", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"], ["path", "m9 16 2 2 4-4"]],
   izquierda: [["path", "m15 18-6-6 6-6"]],
   derecha: [["path", "m9 18 6-6-6-6"]]
 };
