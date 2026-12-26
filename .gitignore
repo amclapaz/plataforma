@@ -1,2 +1,5 @@
 CLAUDE.md
 app-script/
+
+# Configuración local del editor (p. ej. puerto de Live Server)
+.vscode/
