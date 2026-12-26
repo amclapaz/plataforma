@@ -41,8 +41,8 @@ function pintarCategorias(c) {
   c.append(resultados, rejilla);
 }
 
-// Enlace al módulo de asistencia a actos (otra web, con su propia sesión)
-const URL_ASISTENCIA = "https://amclapaz.github.io/asistencia/";
+// Enlace al módulo de asistencia a actos (otra web; comparte la sesión). Ruta relativa para que también sirva en local.
+const URL_ASISTENCIA = "../asistencia/";
 function enlaceAsistencia() {
   const a = crear("a", "", "accion gris");
   a.href = URL_ASISTENCIA;
