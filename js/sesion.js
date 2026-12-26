@@ -8,6 +8,9 @@ import { pintar } from "./router.js";
 import { pdfs } from "./vistas/catalogo.js";
 
 const GUARDA = "partituras.sesion";
+// Asistencia comparte origen y usa esta misma sesión; estas son sus claves en sessionStorage
+const ASISTENCIA = ["asistencia.sesion", "asistencia.noCompartir"];
+const olvidarAsistencia = () => { try { ASISTENCIA.forEach(k => sessionStorage.removeItem(k)); } catch (e) {} };
 
 // ---------- Almacenamiento ----------
 function guardar() {
@@ -35,6 +38,7 @@ function cerrarLocal() {
 function salir() {
   if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); // que no vuelva a entrar solo
   cerrarLocal();
+  olvidarAsistencia(); // «Salir» cierra también asistencia
   mostrarLogin(true);
 }
 
@@ -46,6 +50,7 @@ function iniciarSesion(json) {
   S.catalogo = json.catalogo;
   S.conClave = !!json.clave;
   guardar();
+  olvidarAsistencia(); // que asistencia tome esta sesión, no una anterior
   $("login").hidden = true;
   $("salir").hidden = false;
   $("cambiar").hidden = !S.conClave;
@@ -164,6 +169,10 @@ export function iniciarSesionModulo() {
   $("salir").onclick = salir;
   $("cambiar").onclick = () => pantallaCambio(false);
   $("formclave").onsubmit = alEntrarConClave;
+  // Al volver con «atrás» el navegador puede restaurar la página tal cual estaba: si la sesión ha cambiado, se recarga
+  window.addEventListener("pageshow", e => {
+    if (e.persisted && ((recuperar() || {}).sesion || "") !== S.sesion) location.reload();
+  });
 
   const previo = recuperar();
   if (!previo) return; // sin sesión: googleListo() mostrará el botón de Google cuando cargue su librería
