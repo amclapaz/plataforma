@@ -17,9 +17,21 @@
   .escudo { height: 44px; width: auto; flex: none; }
   .marca { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
   .marca strong { font-size: 1.05rem; }
-  .marca span { font-size: .78rem; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .marca i { font-style: normal; }
+  .solo-movil { display: none; }
+  .marca strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .marca > span { font-size: .78rem; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .acciones { margin-left: auto; display: flex; gap: var(--e2); }
-  @media (max-width: 479px) { .marca span { display: none; } } /* en móvil estrecho solo el nombre */
+  @media (max-width: 479px) {
+    .solo-movil { display: inline; } /* en móvil la asociación va en siglas */
+    .solo-ancho { display: none; }
+    /* Con tres botones hay poco sitio: cabecera algo más ajustada para que el nombre se lea entero */
+    .cabecera { gap: var(--e2); padding-left: max(var(--e3), env(safe-area-inset-left)); padding-right: max(var(--e3), env(safe-area-inset-right)); }
+    .escudo { height: 34px; }
+    .marca strong { font-size: .95rem; }
+    .cabecera .icono-btn { width: 36px; min-height: 38px; }
+    .acciones { gap: 6px; }
+  }
 
   /* ---------- Botones ---------- */
   .accion, .peque, .volver, .icono-btn {
